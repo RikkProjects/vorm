@@ -6,14 +6,32 @@ import { WISHES, wishesOf } from './wishes.js';
 import { stockKg } from './loads.js';
 import { monday, addDays, clock } from './logic.js';
 import { LANGS, language, t, tr, fmt, kg, unit, low, dateText, dayShort } from './i18n.js';
-import { useStore, change, exportBackup, readBackup, replaceAll, isDemo, profiles, profileName, switchProfile, addProfile, removeProfile, bodyWeight, speak } from './store.js';
-import { useUI, Sheet, Choice, Switch, android, readySound, trySound } from './ui.js';
+import { useStore, get, change, exportBackup, readBackup, replaceAll, isDemo, profiles, profileName, switchProfile, addProfile, removeProfile, bodyWeight, speak } from './store.js';
+import { useUI, Sheet, Choice, Switch, android } from './ui.js';
+import { trySound, lengthOf, apple } from './sound.js';
 import { Icon } from './graphics.js';
 import { hasWeights } from './setup.js';
 import { musicName } from './music.js';
 import { ColoursRow } from './colours.js';
 
 export const Avatar = () => { const s = useStore(), first = s.profile.name.trim().charAt(0).toLocaleUpperCase(); return first ? html`<b>${first}</b>` : html`<${Icon} name="person"/>`; };
+
+// Choosing a sound plays it, and its button shows that it does. In silent mode that is all an iPhone lets you notice.
+function Sounds({ settings, set }) {
+  const [state, setState] = useState(null), turn = useRef(0);                         // playing, failed, or null
+  const hear = async () => {
+    const mine = ++turn.current, from = Date.now(); setState('playing');
+    const ok = await trySound();
+    if (mine !== turn.current) return;
+    if (ok) setTimeout(() => { if (mine === turn.current) setState(null); }, Math.max(0, lengthOf(get().settings.tone, 'sample') * 1000 - (Date.now() - from))); else setState('failed');
+  };
+  const pick = v => { set(x => { x.tone = v; }); hear(); }, names = [['chime', t`Chime`], ['wood', t`Wood`], ['beep', t`Beep`]];
+  return html`<${Switch} id="sound" label=${t`Sounds at the end of a rest`} note=${t`A short sound for each of the last five seconds, then a longer one when your set starts. Intervals work the same way.`} checked=${settings.sound} onChange=${v => { set(x => { x.sound = v; }); if (v) hear(); }}/>
+    ${settings.sound && html`<div class="stacked"><p>${t`Which sound?`}</p><${Choice} label=${t`Which sound?`} value=${settings.tone} options=${names.map(([v, name]) => [v, html`${state === 'playing' && v === settings.tone && html`<span class="playing" aria-hidden="true"><i/><i/><i/></span>`}${name}`])} onPick=${pick}/>
+      ${state === 'failed' ? html`<p class="note error" role="alert">${t`Your phone didn't start the sound. Close Vorm completely, open it again and try once more.`}</p>`
+        : html`<p class="note">${t`Tap one to hear it.`} ${apple ? !settings.loud && t`If you hear nothing, your iPhone is in silent mode. That mutes Vorm too, even while your music plays on.` : t`If you hear nothing, turn up the volume.`}</p>`}</div>
+    ${apple && html`<${Switch} id="loud" label=${t`Play in silent mode too`} note=${t`The sounds then play even when your iPhone is in silent mode, but music from other apps stops.`} checked=${settings.loud} onChange=${v => { set(x => { x.loud = v; }); hear(); }}/>`}`}`;
+}
 
 export function ProfileSheet({ onClose }) {
   const ui = useUI(), s = useStore(), { profile: p, gear, settings } = s, goals = settings.targets;
@@ -64,8 +82,7 @@ export function ProfileSheet({ onClose }) {
 
     <h3>${t`Rest timer`}</h3>
     <div class="group pad">${[['restMain', t`Between heavy sets`, [120, 150, 180, 210]], ['restOther', t`Between other sets`, [60, 75, 90, 120]]].map(([k, name, opts]) => html`<div key=${k} class="stacked"><p>${name}</p><${Choice} label=${name} value=${settings[k]} options=${opts.map(o => [o, clock(o)])} onPick=${o => set(x => { x[k] = o; })}/></div>`)}
-      <${Switch} id="sound" label=${t`Sounds at the end of a rest`} note=${t`A beep for each of the last five seconds, then another sound when your set starts. Intervals work the same way. Your phone has to be unmuted.`} checked=${settings.sound} onChange=${v => { set(x => { x.sound = v; }); if (v) trySound(); }}/>
-      ${settings.sound && html`<div class="stacked"><p>${t`Which sound?`}</p><${Choice} label=${t`Which sound?`} value=${settings.tone} options=${[['chime', t`Chime`], ['wood', t`Wood`], ['beep', t`Beep`]]} onPick=${v => { set(x => { x.tone = v; }); readySound(); trySound(); }}/><p class="note">${t`Tap one to hear it.`}</p></div>`}</div>
+      <${Sounds} settings=${settings} set=${set}/></div>
 
     <h3>${t`App`}</h3>
     <div class="group pad"><div class="stacked"><p>${t`Language`}</p><${Choice} label=${t`Language`} value=${language()} options=${Object.entries(LANGS)} onPick=${async v => { set(x => { x.lang = v; }); await speak(); change(() => {}); }}/></div>

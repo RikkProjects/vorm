@@ -33,7 +33,7 @@ const SHEETS = {
 // hello: how a Spotify sign-in ended, when the app was opened by one.
 function App({ hello }) {
   const s = useStore();
-  const [tab, setTab] = useState('today');
+  const [tab, setTab] = useState('today'), [to, setTo] = useState({});      // to: what the page should show, such as a day in Food
   const [sheets, setSheets] = useState([]);           // last one is on top
   const [toast, setToast] = useState(null);
   const [date, setDate] = useState(today());
@@ -54,7 +54,7 @@ function App({ hello }) {
 
   const ui = useMemo(() => ({
     date,
-    go: id => { setSheets([]); setTab(id); page.current?.scrollTo(0, 0); },
+    go: (id, props = {}) => { setSheets([]); setTab(id); setTo(props); page.current?.scrollTo(0, 0); },
     open: (name, props = {}) => setSheets([{ name, props, key: Math.random() }]),
     stack: (name, props = {}) => setSheets(l => [...l, { name, props, key: Math.random() }]),
     toast: (text, run, label = t`Undo`) => setToast({ text, run, label, key: Math.random() }),
@@ -79,7 +79,7 @@ function App({ hello }) {
   return html`<${UI.Provider} value=${ui}>
     <div class="cap"/>
     ${setup ? html`<div class="full" inert=${busy}><${Banner} first=${!s.ready}/><${Setup}/></div><div class="dock">${!busy && toaster}</div>` : html`
-    <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${busy}><${Banner}/><${Screen}/></main>
+    <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${busy}><${Banner}/><${Screen} ...${to}/></main>
     <div class="dock">${!busy && toaster}<${RestBar}/>
       <nav aria-label=${t`Main menu`}>${Object.entries(TABS).map(([id, [name]]) => html`<button key=${id} aria-current=${tab === id ? 'page' : null} onClick=${() => ui.go(id)}><${Icon} name=${id}/><span>${name()}</span>${id === 'train' && s.draft && html`<i class="live" aria-label=${t`In progress`}/>`}</button>`)}</nav>
     </div>`}

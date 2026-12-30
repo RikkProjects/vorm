@@ -208,7 +208,18 @@ const r1 = x => Math.round(x * 10) / 10;
 export const portionOf = (food, g) => ({ kcal: Math.round(food.kcal * g / 100), p: r1(food.p * g / 100), f: r1(food.f * g / 100), c: r1(food.c * g / 100) });
 export const sum = list => list.reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: r1(a.p + x.p), f: r1(a.f + x.f), c: r1(a.c + x.c) }), { kcal: 0, p: 0, f: 0, c: 0 });
 export const byMeal = list => Object.fromEntries(MEALS.map(m => [m, list.filter(x => x.meal === m)]));
+// day.skip: meals you left empty on purpose. A meal is open while it has no food and isn't skipped, so nobody knows yet if you ate it.
+export const isSkipped = (day, m) => !!day?.skip?.includes(m) && !day.food?.some(x => x.meal === m);
+export const openMeals = day => MEALS.filter(m => !day?.skip?.includes(m) && !day?.food?.some(x => x.meal === m));
+// A day is complete once breakfast, lunch and dinner are filled in or skipped. Only then does it say how much you really ate. Snacks are extra.
+export const isComplete = day => !!(day?.food?.length || day?.skip?.length) && !openMeals(day).some(m => m !== 'snack');
 export const mealForHour = h => (h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : h < 21 ? 'dinner' : 'snack');
+
+// What you ate on the complete days between two dates, on average, next to what you were aiming for.
+export function eatenOn(s, from, to) {
+  const days = Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i)).filter(d => isComplete(s.days[d])), all = days.map(d => sum(s.days[d].food ?? [])), goals = days.map(d => targetsFor(s, d)), avg = (l, k) => (l.length ? l.reduce((n, x) => n + x[k], 0) / l.length : 0);
+  return { n: days.length, kcal: avg(all, 'kcal'), p: avg(all, 'p'), f: avg(all, 'f'), c: avg(all, 'c'), goal: { kcal: avg(goals, 'kcal'), p: avg(goals, 'p') } };
+}
 
 /* ---------- weight and the weekly check-in ---------- */
 
@@ -245,6 +256,8 @@ export const PORTION = { kcal: 240, c: 60 };          // one portion of carbs, t
 // How fast body weight should fall, in kilos a week. Below zero means gaining.
 export const PACE = { lose: [0.3, 0.8], recomp: [-0.1, 0.5], build: [-0.4, -0.1], strong: [-0.25, 0.25], stamina: [-0.25, 0.25], fit: [-0.25, 0.25] };
 
+// Looks at your weight, and at what you really ate when enough days are complete. to: the new calorie target it suggests, if any.
+export const ENOUGH_DAYS = 7;                         // of the last 14
 export function checkin(s, date) {
   const w = weekOf(s.settings.startDate, date), mon = monday(date), goal = s.profile.goal;
   if (!w || w.n < 4) return { code: 'early', title: t`Too early to judge`, text: goal === 'lose' ? t`In the first two weeks you mostly lose water. The first real check-in comes at the end of week 4.` : t`The first real check-in comes at the end of week 4.` };
@@ -253,17 +266,25 @@ export function checkin(s, date) {
   if (now.n < 3) return { code: 'data', title: t`${3 - now.n} more weigh-ins this week`, text: t`Weigh yourself on at least three mornings, so this week can be compared with two weeks ago.` };
 
   const rate = (before.avg - now.avg) / 2, [slow, fast] = PACE[goal], waist = waistChange(s.days, date), { kcal, floor = 2000 } = s.settings.targets;
-  const base = { rate, now: now.avg, before: before.avg };
+  // under, over: you ate at least 150 kcal a day less or more than your target, so your weight says little about the target itself.
+  const ate = eatenOn(s, addDays(date, -13), date), known = ate.n >= ENOUGH_DAYS, off = known ? Math.round((ate.kcal - ate.goal.kcal) / 10) * 10 : 0, under = off <= -150, over = off >= 150, about = Math.round(ate.kcal / 10) * 10, round = n => Math.round(n / 50) * 50;
+  const base = { rate, now: now.avg, before: before.avg, days: ate.n, known, to: null }, really = t`You really ate about ${about} kcal a day, so the new target starts from there.`;
   const pace = Math.abs(rate) < 0.05 ? t`Your weight is steady.` : rate > 0 ? t`You are losing ${kgText(rate, 1)} a week.` : t`You are gaining ${kgText(-rate, 1)} a week.`;
-  const more = why => ({ ...base, code: 'more', change: 1, title: t`Eat a little more`, text: `${pace} ${why}` }), same = why => ({ ...base, code: 'same', change: 0, title: t`Change nothing`, text: why ? `${pace} ${why}` : pace });
+  const more = why => (under ? { ...base, code: 'eat', title: t`Eat up to your target`, text: `${pace} ${why} ${t`You ate about ${-off} kcal a day less than your target. Reach it first, then it doesn't have to change.`}` }
+    : { ...base, code: 'more', to: over ? round(ate.kcal + PORTION.kcal) : kcal + PORTION.kcal, title: t`Eat a little more`, text: `${pace} ${why}${over ? ` ${really}` : ''}` });
+  // The result is right although you ate something else than your target: then what you ate is the better target.
+  const same = why => (known && (under || over) && round(ate.kcal) >= floor && round(ate.kcal) !== kcal ? { ...base, code: 'keep', to: round(ate.kcal), title: t`Keep eating like this`, text: `${pace} ${why} ${t`You ate about ${about} kcal a day. Make that your target, so your daily feedback fits too.`}` }
+    : { ...base, code: 'same', title: t`Change nothing`, text: `${pace} ${why}` });
 
   if (rate > fast) return more(goal === 'lose' ? t`That is faster than planned, and you could lose muscle.` : goal === 'recomp' ? t`That is faster than planned. With a little more food your body can build muscle too.` : t`You need more food than this to reach your goal.`);
   if (goal !== 'build' && liftsFalling(s)) return more(t`Your strength has dropped twice in a row, so you need more food.`);
   if (rate >= slow) return same(t`That is exactly as planned.`);
   if (goal === 'lose' && waist?.change < 0) return same(t`That is slow, but your waist is ${fmt(-waist.change, 1)} cm smaller. You are losing fat and keeping your muscle.`);
   if (goal === 'recomp' && waist?.change < 0) return same(t`At the same time your waist is ${fmt(-waist.change, 1)} cm smaller. You are losing fat and building muscle.`);
-  if (kcal - PORTION.kcal < floor) return { ...base, code: 'steps', change: 0, title: t`Walk more`, text: `${pace} ${t`Your calories are already low, so add 2,000 steps a day.`}` };
-  return { ...base, code: 'less', change: -1, title: t`Eat a little less`, text: `${pace} ${goal === 'lose' ? t`That is slower than planned, and your waist isn't getting smaller.` : goal === 'recomp' ? t`Your waist isn't getting smaller, so some of it is fat.` : t`That is faster than planned, so some of it is fat.`}` };
+  if (over) return { ...base, code: 'stick', title: t`Stay closer to your target`, text: `${pace} ${t`You ate about ${off} kcal a day more than your target. Keep to it for two weeks first, then you'll see if it has to change.`}` };
+  const to = under ? round(ate.kcal - PORTION.kcal) : kcal - PORTION.kcal;
+  if (to < floor) return { ...base, code: 'steps', title: t`Walk more`, text: `${pace} ${t`Your calories are already low, so add 2,000 steps a day.`}` };
+  return { ...base, code: 'less', to, title: t`Eat a little less`, text: `${pace} ${goal === 'lose' ? t`That is slower than planned, and your waist isn't getting smaller.` : goal === 'recomp' ? t`Your waist isn't getting smaller, so some of it is fat.` : t`That is faster than planned, so some of it is fat.`}${under ? ` ${really}` : ''}` };
 }
 
 /* ---------- plain-text summary to paste into Claude ---------- */
@@ -275,7 +296,8 @@ export function summaryText(s, date) {
   if (a.avg) lines.push(t`Weight: average ${kgText(a.avg, 1)} from ${a.n} weigh-ins` + (b.avg ? `, ${t`two weeks ago ${kgText(b.avg, 1)}`}` : ''));
   const waist = waistChange(s.days, dates[6]);
   if (waist) lines.push(t`Waist: ${fmt(waist.now, 1)} cm` + (waist.change != null ? ` (${signed(waist.change, 1)})` : ''));
-  const eaten = dates.map(d => s.days[d]?.food ?? []).filter(f => f.length).map(sum);
+  // Complete days say how much you really ate. Without any, the days with some food in them have to do.
+  const full = dates.filter(d => isComplete(s.days[d])), eaten = (full.length ? full : dates.filter(d => s.days[d]?.food?.length)).map(d => sum(s.days[d].food ?? []));
   if (eaten.length) {
     const m = k => Math.round(mean(eaten.map(x => x[k])));
     lines.push(t`Food: average ${m('kcal')} kcal, ${m('p')} g protein, ${m('f')} g fat, ${m('c')} g carbs over ${eaten.length} logged days` + ` (${t`target ${goal.kcal} kcal, ${goal.p} g protein`})`);

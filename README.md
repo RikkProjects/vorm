@@ -31,8 +31,9 @@ Is there an empty strip under the menu? That is an iPhone bug with apps from the
 - **Your weights.** Count your own plates from 0.5 to 25 kg, with your bars and dumbbells. Vorm only asks for weights you can load, and shows which plates go on each side. The page of an exercise lists all the plates to get ready before you start. If yours have other colours, give every plate its own.
 - **Workouts.** Every set climbs on its own. When a set has earned the next weight, it moves up. The last five seconds of a rest are counted down with short notes, and a longer one says go. There are three sounds to choose from.
 - **How it went.** After a workout you see whether you stayed within the time, how long your rests really were, where you went over and before which set, and which sets went better or worse than planned.
-- **Food.** Write what you ate, like "4 pancakes with strawberry jam", and Vorm works out the calories and what is left for the day. There are about 680 foods with real portion sizes, a barcode scanner, and packaged foods from Open Food Facts.
-- **Progress.** Weight trend, strength, weekly muscle volume, records, and a weekly check-in that tells you whether to eat more, less or the same.
+- **Food.** Write what you ate, like "4 pancakes with strawberry jam", and Vorm works out the calories and what is left for the day. Open meals show ideas in an outline, and they only count once you add them. Didn't eat lunch? Clear it or mark it as not eaten, and it stays empty at 0 kcal. There are about 680 foods with real portion sizes, a barcode scanner, and packaged foods from Open Food Facts.
+- **Feedback on food.** It only looks at what you really ate: how the day is going, how it went, and your average over the last seven days. After a meal you didn't have, the ideas for the next ones get bigger portions.
+- **Progress.** Weight trend, food, strength, weekly muscle volume, records, and a weekly check-in that tells you whether to eat more, less or the same. Once 7 of the last 14 days are complete, the check-in compares your weight with what you really ate, not just with your target.
 - **Music.** A slim row on top of the workout. Spotify can be controlled right there. Other apps open with one tap.
 - **Apple Health.** Steps and weight come in through a Shortcut and one tap on Paste. A web app can't read Health by itself.
 
@@ -63,7 +64,8 @@ The big lifts come first and stay for twelve weeks, so you can see them go up. T
 
 - **Sharing it:** just send the link. Every phone keeps its own data, so nobody sees what anybody else logs. Updates reach everyone. On an iPhone it has to be added to the Home Screen before answering the questions. The first screen says so, and the **?** there plays a short video of how.
 - **Backups:** your profile, then **Save a backup**. Do it every week or two. Deleting the app from the Home Screen deletes its data.
-- **Rest timer:** its sounds play next to your music, as long as Vorm is open on the screen and the phone isn't muted. An iPhone pauses web apps in the background and when the screen is locked, so it can't alert you then. The screen stays on during a workout.
+- **Rest timer:** its sounds play next to your music, as long as Vorm is open on the screen. Tap one in the profile to hear it. An iPhone pauses web apps in the background and when the screen is locked, so it can't alert you then. The screen stays on during a workout.
+- **No sound on an iPhone?** Silent mode mutes web apps, although your music plays on. Turn silent mode off, or turn on **Play in silent mode too** in the profile. iPhones don't let a web app have both, so with that on, music from other apps stops.
 - **Time feedback** comes from when you tick off each set, so tick them off as you go. Workouts from before version 7 have none.
 - **Spotify:** needs Premium and a free Client ID from https://developer.spotify.com/dashboard. The steps are in the app. The ID and the sign-in stay on the phone where you entered them, so they are not part of the app that others open. An ID like that works for its owner and up to five more people, so a public release needs Spotify's approval.
 - **What leaves the phone:** a search for packaged foods or a scanned barcode goes to Open Food Facts, and Spotify's own controls go to Spotify. Nothing else.
@@ -84,7 +86,8 @@ There is no build step: the files here are the app.
 | Which weights and plates are possible | `js/loads.js`, `js/gear.js` |
 | Plate colours | `js/colours.js`, and the usual ones in `js/gear.js` |
 | Feedback on time and reps | `js/pace.js`, `js/summary.js` |
-| Sounds of the rest timer | `TONES` in `js/ui.js` |
+| Sounds of the rest timer | `js/sound.js` |
+| Feedback on food, and which ideas fit | `js/diet.js` |
 | Foods and portions | `js/foods.js` |
 | How a sentence becomes a meal | `js/eat.js` |
 | Estonian and Russian texts | `js/lang/et.js`, `js/lang/ru.js` |
@@ -94,7 +97,7 @@ There is no build step: the files here are the app.
 
 After any change, raise `VERSION` by one in `sw.js` and push to `main`. GitHub updates the site in a minute or two, and the phone shows it the second time you open the app. A new file also goes into the list in `sw.js`, except the videos: they are only loaded when someone opens them.
 
-Run it locally with `npm start`. `npm test` checks the training rules, thousands of generated plans and changed weeks, the food list, sentences in three languages, both translations and old saved data.
+Run it locally with `npm start`. `npm test` checks the training rules, thousands of generated plans and changed weeks, the food list, the feedback on food, sentences in three languages, both translations and old saved data.
 
 ## Credits
 

@@ -14,7 +14,7 @@ import { startLifting, startCardio, logCardio, barOf, perText, paceText, roundsT
 import { paceOf } from './pace.js';
 import { paceTitle } from './summary.js';
 import { pasteHealth } from './health.js';
-import { AskFood } from './food.js';
+import { AskFood, DayWords } from './food.js';
 import { Avatar } from './profile.js';
 
 // Something to look at when you have a minute.
@@ -90,6 +90,7 @@ export function Today() {
     <section class="panel food-card">
       <${Ring} share=${eaten.kcal / target.kcal}><b class="num">${fmt(Math.abs(left))}</b><small>${left < 0 ? t`kcal over` : t`kcal left`}</small><//>
       <div class="meters"><${Meter} name=${t`Protein`} value=${eaten.p} target=${target.p} main/><${Meter} name=${t`Carbs`} value=${eaten.c} target=${target.c}/><${Meter} name=${t`Fat`} value=${eaten.f} target=${target.f}/></div>
+      <${DayWords} s=${s} date=${date} today=${date}/>
     </section>
 
     <h2 class="section">${t`Your body`}</h2>

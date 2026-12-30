@@ -26,7 +26,7 @@ export const blank = () => ({
   v: 3, savedAt: 0, ready: false,                             // ready: the setup is finished
   profile: { name: '', sex: null, age: null, height: null, weight: null, goalWeight: null, goal: 'lose', wishes: [], level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: {} },
   gear: noGear(), plan: null,
-  settings: { lang: null, theme: 'dark', startDate: firstMonday(today()), targets: { kcal: 2300, p: 150, f: 75, c: 260, steps: 7000, burn: 2300, floor: 1500 }, restMain: 150, restOther: 75, sound: true, tone: 'chime', notes: {}, adjusted: null, health: false },
+  settings: { lang: null, theme: 'dark', startDate: firstMonday(today()), targets: { kcal: 2300, p: 150, f: 75, c: 260, steps: 7000, burn: 2300, floor: 1500 }, restMain: 150, restOther: 75, sound: true, tone: 'chime', loud: false, notes: {}, adjusted: null, health: false },
   foods: [], days: {}, sessions: [], draft: null,
 });
 

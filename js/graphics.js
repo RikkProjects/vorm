@@ -111,7 +111,7 @@ export function Spark({ values }) {
 
 // How much of the day's calories is eaten.
 export function Ring({ share, children }) {
-  const r = 52, c = 2 * Math.PI * r, over = share > 1;
+  const r = 52, c = 2 * Math.PI * r, over = share > 1.1;                         // a little over is still on target
   return html`<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r=${r}/><circle class=${`fill${over ? ' over' : ''}`} cx="60" cy="60" r=${r} transform="rotate(-90 60 60)" stroke-dasharray=${`${Math.max(0, Math.min(1, share)) * c} ${c}`} style=${share <= 0 ? { opacity: 0 } : null}/></svg><div>${children}</div></div>`;
 }
 

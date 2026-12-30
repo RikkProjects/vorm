@@ -25,7 +25,10 @@ function make() {
     if (di !== 5) d.weight = Math.round((90 - Math.min(1.1, i * 0.09) - i * 0.066 + wobble(i)) * 10) / 10;
     if (di === 6 || i === 0) d.waist = Math.round((96.5 - i * 0.11) * 2) / 2;
     d.steps = last ? 3400 : 6200 + Math.round((Math.sin(i * 1.7) + 1) * 1400 / 100) * 100;
-    d.food = MEALS.filter((m, k) => !last || k < 2).flatMap((m, k) => food(m, (i + k) % 2, last || (i + k) % 5 ? 1 : 1.1));
+    // On some days lunch or the snack is skipped, and one evening is still open.
+    const none = !last && i % 6 === 1 ? 'lunch' : !last && i % 5 === 3 ? 'snack' : null, open = i % 11 === 6 ? 'dinner' : null;
+    d.food = MEALS.filter((m, k) => (last ? k < 2 : m !== none && m !== open)).flatMap((m, k) => food(m, (i + k) % 2, none === 'lunch' && m !== 'breakfast' ? 1.45 : last || (i + k) % 5 ? 1 : 1.1));
+    if (none) d.skip = [none];
     if (last) continue;
     if (D.type === 'walk') s.sessions.push({ id: `w${i}`, type: 'walk', kind: s.plan.cardio, date, start: i, mins: cardioOf(s, week).mins });
     if (D.type === 'lift') {

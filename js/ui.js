@@ -1,4 +1,4 @@
-// Shared pieces: sheets, the number pad, choices, toasts, bars, sound, haptics and keeping the screen on.
+// Shared pieces: sheets, the number pad, choices, toasts, bars, haptics and keeping the screen on.
 import { html, createContext, useContext, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icon } from './graphics.js';
 import { t, tr, fmt, point } from './i18n.js';
@@ -96,63 +96,7 @@ export function Toast({ toast, onDone }) {
   return html`<div class="toast" role="status"><span>${toast.text}</span>${toast.run && html`<button onClick=${() => { toast.run(); onDone(); }}>${toast.label}</button>`}</div>`;
 }
 
-/* ---------- sound: five short notes at the end of a rest, then one that says go ---------- */
-
-// iPhones play these next to your music, but not while the phone is muted or another app is open.
-let audio = null, stale = false;
-export function readySound() {
-  if (!get().settings.sound) return;
-  try {
-    // After you were in another app, the sound of a Home Screen app can stay dead although it says it is running (WebKit bug 291892). A new one works.
-    if (stale) { audio?.close().catch(() => {}); audio = null; stale = false; }
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state !== 'running') audio.resume().catch(() => {});
-  } catch { audio = null; }
-}
-if (globalThis.document?.addEventListener) {
-  document.addEventListener('visibilitychange', () => { if (audio && document.hidden) stale = true; else audio?.resume().catch(() => {}); });
-  addEventListener('pointerup', () => { if (stale) readySound(); }, true);         // any tap after coming back is enough
-}
-
-// A struck note: the tone itself and a few overtones that fade faster. [times the tone, how loud, how long]
-const BELL = [[1, 1, 1], [2, 0.3, 0.6], [3.01, 0.1, 0.35]], WOOD = [[1, 1, 1], [3.93, 0.3, 0.3], [9.2, 0.08, 0.12]], PLAIN = [[1, 1, 1]];
-function strike(hz, at, loud, ring, parts, out = audio) {
-  for (const [times, share, last] of parts) {
-    const o = out.createOscillator(), g = out.createGain(), t0 = out.currentTime + at;
-    o.frequency.value = hz * times;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(loud * share, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + ring * last);
-    o.connect(g).connect(out.destination); o.start(t0); o.stop(t0 + ring * last + 0.02);
-  }
-}
-// What you can choose from. count: one of the last five seconds. go: the next set starts.
-export const TONES = {
-  chime: { count: (at, out) => strike(784, at, 0.42, 0.4, BELL, out), go: (at, out) => [1046.5, 1318.5, 1568].forEach((hz, i) => strike(hz, at + i * 0.13, 0.28, 1.5 + i * 0.5, BELL, out)) },
-  wood: { count: (at, out) => strike(698.5, at, 0.62, 0.26, WOOD, out), go: (at, out) => [932.3, 1244.5].forEach((hz, i) => strike(hz, at + i * 0.15, 0.55, 0.55 + i * 0.25, WOOD, out)) },
-  beep: { count: (at, out) => strike(880, at, 0.44, 0.3, PLAIN, out), go: (at, out) => strike(1174.7, at, 0.42, 1.3, PLAIN, out) },
-};
-const play = (what, at = 0) => { const { sound, tone } = get().settings; if (audio && sound) (TONES[tone] ?? TONES.chime)[what](at); };
-// The end of a rest as you will hear it, a little faster.
-export function trySound() { readySound(); [0, 0.45, 0.9].forEach(at => play('count', at)); play('go', 1.35); }
-
-// Counts down the last five seconds of something that ends at until (in ms), then says go. Changing the end starts over.
-export function useCountdown(until) {
-  useEffect(() => {
-    if (!until) return;
-    const said = new Set(), look = () => {
-      const left = until - Date.now();
-      for (let n = 5; n >= 0; n--) {
-        const wait = left - n * 1000;
-        if (said.has(n) || wait > 300) continue;
-        said.add(n);
-        if (wait < -250 || document.hidden) continue;                              // too late for this one
-        play(n ? 'count' : 'go', Math.max(0, wait) / 1000);
-        if (!n && navigator.vibrate) setTimeout(() => navigator.vibrate([70, 60, 120]), Math.max(0, wait));
-      }
-    };
-    look(); const timer = setInterval(look, 100);
-    return () => clearInterval(timer);
-  }, [until]);
-}
+/* ---------- feeling a tap ---------- */
 
 // A small tap you can feel. iPhones only allow it through a switch control, other phones through vibrate.
 export function tick() {

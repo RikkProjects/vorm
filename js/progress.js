@@ -3,8 +3,9 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { EX, MUSCLES, KEY_MUSCLES } from './exercises.js';
 import { workoutName, cardioName } from './coach.js';
 import { recordsIn, maxHistory, repHistory, hasMax } from './strength.js';
-import { PORTION, weekOf, monday, addDays, diffDays, weights, average7, waistChange, checkin, bigLifts, muscleSets, plannedMuscles, countSets, volume, setsText, summaryText } from './logic.js';
+import { PORTION, ENOUGH_DAYS, weekOf, monday, addDays, diffDays, weights, average7, waistChange, checkin, bigLifts, muscleSets, plannedMuscles, countSets, volume, setsText, summaryText } from './logic.js';
 import { t, tr, fmt, signed, kg as kgText, unit, dayName, dayShort, dateText, dateShort } from './i18n.js';
+import { foodWeek } from './diet.js';
 import { useStore, change, editDay, get } from './store.js';
 import { useUI, Sheet } from './ui.js';
 import { Icon, TrendChart, Spark, BodyMap, Calendar, Thumb } from './graphics.js';
@@ -17,7 +18,18 @@ function planWeight(s, date) {
   return lose ? Math.max(s.profile.goalWeight ?? 0, kg) : kg;
 }
 
-const VERDICT = { same: 'good', more: 'act', less: 'act', steps: 'act', early: 'wait', data: 'wait' };
+const VERDICT = { same: 'good', keep: 'good', more: 'act', less: 'act', eat: 'act', stick: 'act', steps: 'act', early: 'wait', data: 'wait' };
+
+// The last seven days next to the target. Every bar opens its day, so a missing meal is quick to fill in.
+function FoodWeek() {
+  const ui = useUI(), s = useStore(), { days, avg, words } = foodWeek(s, ui.date), top = 1.35, high = x => Math.min(top, x) / top * 100, some = days.some(d => d.some && !d.full), num = (name, got, goal) => html`<div><small>${name}</small><b>${got}</b><small>${goal}</small></div>`;
+  return html`<h2 class="section">${t`Food in the last 7 days`}</h2>
+    <section class="panel"><div class="food-week"><u style=${{ bottom: `${high(1)}%` }}/>${days.map(d => { const what = d.full ? t`${d.kcal} kcal, target ${d.goal}` : d.some ? t`${d.kcal} kcal so far, not complete` : t`Nothing logged`; return html`<button key=${d.date} class=${d.full ? '' : 'undone'} aria-label=${`${dayName(d.date)}: ${what}`} onClick=${() => ui.go('food', { at: d.date })}><i style=${{ height: `${d.some ? Math.max(2, high(d.kcal / d.goal)) : 0}%` }}/></button>`; })}</div>
+      <div class="food-days" aria-hidden="true">${days.map(d => html`<span key=${d.date} class=${d.date === ui.date ? 'now' : ''}>${dayShort(d.date)}</span>`)}</div>
+      <p class="cal-key"><span class="goal">${t`Your target`}</span>${some && html`<span class="undone">${t`Not complete`}</span>`}</p>
+      ${avg.n > 1 && html`<p class="note">${t`Average of ${avg.n} complete days`}</p><div class="tiles">${num(t`Calories`, fmt(Math.round(avg.kcal / 10) * 10), t`target ${Math.round(avg.goal.kcal)}`)}${num(t`Protein`, unit(Math.round(avg.p), 'g'), t`target ${Math.round(avg.goal.p)} g`)}</div>`}
+      <div class=${`words ${words.tone}`}><h3><${Icon} name=${words.tone === 'good' ? 'check' : 'info'}/>${words.title}</h3><p>${words.text}</p></div></section>`;
+}
 
 export function Progress() {
   const ui = useUI(), s = useStore(), { date } = ui, { settings, profile } = s, { goal } = profile;
@@ -33,7 +45,7 @@ export function Progress() {
   const c = checkin(s, date), mon = monday(date), applied = settings.adjusted === mon;
   const apply = () => {
     const old = structuredClone(settings);
-    change(x => { const g = x.settings.targets; g.kcal += PORTION.kcal * c.change; g.c = Math.max(0, g.c + PORTION.c * c.change); x.settings.adjusted = mon; });
+    change(x => { const g = x.settings.targets; g.c = Math.max(0, g.c + Math.round((c.to - g.kcal) / 20) * 5); g.kcal = c.to; x.settings.adjusted = mon; });
     ui.toast(t`Your target is now ${get().settings.targets.kcal} kcal`, () => change(x => { x.settings = old; }));
   };
   const copy = async () => {
@@ -58,9 +70,12 @@ export function Progress() {
     <h2 class="section">${t`Weekly check-in`}</h2>
     <section class=${`panel verdict ${VERDICT[c.code]}`}>
       <h3>${c.title}</h3><p>${c.text}</p>
-      ${c.change ? applied ? html`<p class="note">${t`Done for this week. Your target is now ${settings.targets.kcal} kcal.`}</p>`
-        : html`<button class="btn" onClick=${apply}>${t`Change my target to ${settings.targets.kcal + PORTION.kcal * c.change} kcal`}</button><p class="note mid">${c.change > 0 ? t`That is one more portion of carbs a day, for example 70 g of dry rice.` : t`That is one portion of carbs less a day, for example 70 g of dry rice.`}</p>` : null}
+      ${c.to ? applied ? html`<p class="note">${t`Done for this week. Your target is now ${settings.targets.kcal} kcal.`}</p>`
+        : html`<button class="btn" onClick=${apply}>${t`Change my target to ${c.to} kcal`}</button>${Math.abs(c.to - settings.targets.kcal) === PORTION.kcal && html`<p class="note mid">${c.to > settings.targets.kcal ? t`That is one more portion of carbs a day, for example 70 g of dry rice.` : t`That is one portion of carbs less a day, for example 70 g of dry rice.`}</p>`}` : null}
+      ${c.known === false && html`<p class="note">${t`This is based on your weight alone. Once ${ENOUGH_DAYS} of the last 14 days are complete in Food, it also counts what you really ate. So far it's ${c.days}.`}</p>`}
     </section>
+
+    <${FoodWeek}/>
 
     <h2 class="section">${t`Strength`}</h2>
     <p class="under">${big.length ? t`The most you could probably lift once, and how it has changed` : t`Your best set, and how it has changed`}</p>

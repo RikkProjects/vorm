@@ -1,10 +1,11 @@
 // The food screen: what you ate per meal, and the sheets for adding food.
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { FOODS, GROUPS, IDEAS, listed, scaled } from './foods.js';
+import { FOODS, GROUPS, listed } from './foods.js';
 import { COUNT, amountText, find, gramsOf, read, stepAmount, unitsOf, usual } from './eat.js';
 import { searchPacks, packByCode } from './packs.js';
 import { ScanSheet, validCode } from './barcode.js';
-import { MEALS, addDays, targetsFor, sum, byMeal, portionOf, mealForHour } from './logic.js';
+import { MEALS, addDays, targetsFor, sum, byMeal, portionOf, mealForHour, isSkipped, openMeals } from './logic.js';
+import { MEAL, dayWords, ideasFor } from './diet.js';
 import { t, tr, fmt, unit, language, dayName, dateText } from './i18n.js';
 import { useStore, get, dayOf, editDay, change, newId, now } from './store.js';
 import { useUI, Sheet, Meter, Choice } from './ui.js';
@@ -13,9 +14,11 @@ import { Icon, Ring } from './graphics.js';
 export { ScanSheet };
 
 // Whole sentences for each meal, because other languages change the word: "breakfast", "to breakfast".
-const MEAL = { breakfast: () => t`Breakfast`, lunch: () => t`Lunch`, snack: () => t`Snacks`, dinner: () => t`Dinner` };
 const SHORT = { breakfast: () => t`Breakfast##short`, lunch: () => t`Lunch##short`, snack: () => t`Snacks##short`, dinner: () => t`Dinner##short` };
 const ADD_TO = { breakfast: () => t`Add to breakfast`, lunch: () => t`Add to lunch`, snack: () => t`Add to snacks`, dinner: () => t`Add to dinner` };
+
+const SKIP = { breakfast: () => t`I didn't eat breakfast`, lunch: () => t`I didn't eat lunch`, snack: () => t`I had no snacks`, dinner: () => t`I didn't eat dinner` };
+const CLEAR = { breakfast: () => t`Clear breakfast`, lunch: () => t`Clear lunch`, snack: () => t`Clear snacks`, dinner: () => t`Clear dinner` };
 
 const findFood = (s, id) => s.foods.find(f => f.id === id) ?? listed(id);
 export const foodName = f => f.names?.[language()] ?? f.name;
@@ -34,8 +37,16 @@ function lineOf(food, x) {
 const eatenText = (s, x) => (x.g ? amountText(lineOf(findFood(s, x.food) ?? {}, x)) : '');
 // A food found online joins your own foods when you first eat it, so it works without internet from then on.
 const keep = f => { if (f.pack && !get().foods.some(x => x.id === f.id)) change(s => { s.foods.unshift(f); }); };
-const addEntries = (date, list) => editDay(date, d => { d.food = [...(d.food ?? []), ...list]; });
+// Food in a meal means you didn't skip it after all.
+const eat = (d, meal) => { if (d.skip) d.skip = d.skip.filter(m => m !== meal); };
+const addEntries = (date, list) => editDay(date, d => { d.food = [...(d.food ?? []), ...list]; list.forEach(x => eat(d, x.meal)); });
 const removeEntries = (date, ids) => editDay(date, d => { d.food = d.food.filter(x => !ids.includes(x.id)); });
+// Leaves a meal empty on purpose: what was in it goes, and it counts as nothing eaten.
+function emptyMeal(ui, date, m) {
+  const gone = (dayOf(date).food ?? []).filter(x => x.meal === m);
+  editDay(date, d => { d.food = (d.food ?? []).filter(x => x.meal !== m); d.skip = [...(d.skip ?? []).filter(x => x !== m), m]; });
+  ui.toast(t`${MEAL[m]()}: 0 kcal`, () => (gone.length ? addEntries(date, gone) : editDay(date, d => eat(d, m))));
+}
 const addAll = (ui, date, items, name) => { const ids = items.map(x => x.id); addEntries(date, items); ui.toast(t`${name}: added`, () => removeEntries(date, ids)); };
 
 // Foods used most in the last three weeks come first, each with the amount used last time.
@@ -56,32 +67,48 @@ export function AskFood({ date, meal }) {
   return html`<button class="find ask-food" onClick=${() => ui.open('addFood', { date, meal: meal ?? mealForHour(now().getHours()) })}><${Icon} name="search"/><span>${t`What did you eat?`}</span></button>`;
 }
 
-export function Food() {
+// How the day is going, or how it went. With ideas on the same page it says what happened to them too.
+export function DayWords({ s, date, today, ideas }) {
+  const w = dayWords(s, date, today), easy = targetsFor(s, date).easy, H = ideas ? 'h2' : 'h3';
+  return html`${w && html`<div class=${`words ${w.tone}`}><${H}><${Icon} name=${w.tone === 'good' ? 'check' : 'info'}/>${w.title}<//><p>${w.text}${ideas && w.ideas ? ` ${w.ideas}` : ''}</p></div>`}
+    ${easy && html`<p class="note">${t`It's your easy week, so the target is ${easy} kcal higher.`}</p>`}`;
+}
+
+// One meal. What you ate, or ideas as long as it is open, or nothing when you left it empty.
+function Meal({ s, date, m, list, before, isToday, first }) {
+  const ui = useUI(), day = dayOf(date, s), none = isSkipped(day, m), name = MEAL[m]();
+  const ideas = () => html`<div class="ideas">${first && html`<p class="note">${t`Ideas. They only count once you add them.`}</p>`}<ul>
+      ${before.length > 0 && html`<li><button class="row" onClick=${() => addAll(ui, date, before.map(x => ({ ...x, id: newId() })), t`Same as the day before`)}><span class="grow"><b>${isToday ? t`Same as yesterday` : t`Same as the day before`}</b><small>${unit(sum(before).kcal, 'kcal')}: ${before.map(x => brief(nameOf(s, x))).join(', ')}</small></span><${Icon} name="plus"/></button></li>`}
+      ${ideasFor(s, date, m).list.map(p => html`<li key=${p.name}><button class="row" onClick=${() => addAll(ui, date, p.items.map(([id, g]) => entry(inGrams(listed(id), g), m)), tr(p.name))}><span class="grow"><b>${tr(p.name)}</b><small>${t`${p.all.kcal} kcal, ${Math.round(p.all.p)} g protein`}</small></span><${Icon} name="plus"/></button></li>`)}
+      <li><button class="row slim quiet" onClick=${() => emptyMeal(ui, date, m)}><${Icon} name="none"/><span class="grow">${SKIP[m]()}</span></button></li></ul></div>`;
+  return html`<section class="meal" aria-label=${name}>
+    <div class="section-head"><h2>${name}</h2>${(list.length > 0 || none) && html`<span class="num">${unit(sum(list).kcal, 'kcal')}</span>`}
+      <button class="icon-btn solid" aria-label=${ADD_TO[m]()} onClick=${() => ui.open('addFood', { date, meal: m })}><${Icon} name="plus"/></button></div>
+    ${list.length > 0 ? html`<ul class="group items">${list.map(x => html`<li key=${x.id}><button class="row slim" onClick=${() => ui.open('amount', { date, meal: m, item: x })}>
+        <span class="grow">${nameOf(s, x)}<small>${eatenText(s, x)}</small></span><span class="num">${fmt(x.kcal)}</span></button></li>`)}
+        <li><button class="row slim quiet" onClick=${() => emptyMeal(ui, date, m)}><${Icon} name="trash"/><span class="grow">${CLEAR[m]()}</span></button></li></ul>`
+      : none ? html`<div class="ideas bare"><p>${t`Nothing eaten`}</p><button class="text-btn" onClick=${() => editDay(date, d => eat(d, m))}>${t`Show ideas`}</button></div>` : ideas()}
+  </section>`;
+}
+
+// at: the day to open, when you come from another page.
+export function Food({ at }) {
   const ui = useUI(), s = useStore();
-  const [date, setDate] = useState(ui.date);
-  const list = dayOf(date).food ?? [], target = targetsFor(s, date), eaten = sum(list), meals = byMeal(list), left = target.kcal - eaten.kcal;
+  const [date, setDate] = useState(at ?? ui.date);
+  const day = dayOf(date), list = day.food ?? [], target = targetsFor(s, date), eaten = sum(list), meals = byMeal(list), left = target.kcal - eaten.kcal, open = openMeals(day);
   const before = byMeal(dayOf(addDays(date, -1)).food ?? []), isToday = date === ui.date;
 
   return html`
     <div class="page-head day-nav"><button class="icon-btn solid" aria-label=${t`Day before`} onClick=${() => setDate(addDays(date, -1))}><${Icon} name="left"/></button>
       <div><h1>${isToday ? t`Today` : dayName(date)}</h1><p>${dateText(date)}</p></div>
       <button class="icon-btn solid" aria-label=${t`Day after`} disabled=${isToday} onClick=${() => setDate(addDays(date, 1))}><${Icon} name="right"/></button></div>
-    <${AskFood} date=${date} meal=${isToday ? null : MEALS.find(m => !meals[m].length) ?? 'snack'}/>
+    <${AskFood} date=${date} meal=${isToday ? null : open[0] ?? 'snack'}/>
     <section class="panel food-card">
       <${Ring} share=${eaten.kcal / target.kcal}><b class="num">${fmt(Math.abs(left))}</b><small>${left < 0 ? t`kcal over` : t`kcal left`}</small><//>
       <div class="meters"><${Meter} name=${t`Protein`} value=${eaten.p} target=${target.p} main/><${Meter} name=${t`Carbs`} value=${eaten.c} target=${target.c}/><${Meter} name=${t`Fat`} value=${eaten.f} target=${target.f}/></div>
-      <p class="note">${t`${eaten.kcal} of ${target.kcal} kcal eaten.`}${target.easy ? ` ${t`It's your easy week, so the target is ${target.easy} kcal higher.`}` : ''}</p>
+      <${DayWords} s=${s} date=${date} today=${ui.date} ideas/>
     </section>
-    ${MEALS.map(m => { const total = sum(meals[m]).kcal; return html`<section class="meal" key=${m}>
-      <div class="section-head"><h2>${MEAL[m]()}</h2>${total > 0 && html`<span class="num">${unit(total, 'kcal')}</span>`}
-        <button class="icon-btn solid" aria-label=${ADD_TO[m]()} onClick=${() => ui.open('addFood', { date, meal: m })}><${Icon} name="plus"/></button></div>
-      ${meals[m].length > 0 ? html`<ul class="group items">${meals[m].map(x => html`<li key=${x.id}><button class="row slim" onClick=${() => ui.open('amount', { date, meal: m, item: x })}>
-          <span class="grow">${nameOf(s, x)}<small>${eatenText(s, x)}</small></span><span class="num">${fmt(x.kcal)}</span></button></li>`)}</ul>`
-      : html`<ul class="group ideas">
-          ${before[m].length > 0 && html`<li><button class="row" onClick=${() => addAll(ui, date, before[m].map(x => ({ ...x, id: newId() })), t`Same as the day before`)}><span class="grow"><b>${isToday ? t`Same as yesterday` : t`Same as the day before`}</b><small>${before[m].map(x => brief(nameOf(s, x))).join(', ')}</small></span><span class="num soft">${fmt(sum(before[m]).kcal)}</span></button></li>`}
-          ${IDEAS[m].map(p => { const items = scaled(p.items, target.kcal).map(([id, g]) => entry(inGrams(listed(id), g), m)), all = sum(items); return html`<li key=${p.name}><button class="row" onClick=${() => addAll(ui, date, items, tr(p.name))}><span class="grow"><b>${tr(p.name)}</b><small>${t`${all.kcal} kcal, ${Math.round(all.p)} g protein`}</small></span><${Icon} name="plus"/></button></li>`; })}
-        </ul>`}
-    </section>`; })}`;
+    ${MEALS.map(m => html`<${Meal} key=${`${date} ${m}`} s=${s} date=${date} m=${m} list=${meals[m]} before=${before[m]} isToday=${isToday} first=${open[0] === m}/>`)}`;
 }
 
 /* ---------- adding food ---------- */
@@ -160,7 +187,7 @@ export function AmountSheet({ date, meal, line, others, onLine, item, onAdded, o
   const f = x?.food, name = f ? foodName(f) : nameOf(s, item), p = f ? kcalOf(x) : item, small = x?.u === 'g' || x?.u === 'ml';
   const save = () => {
     if (onLine) onLine({ food: x.food, u: x.u, n: x.n, one: x.one });
-    else if (item) editDay(date, d => { const y = d.food.find(z => z.id === item.id); if (y) Object.assign(y, { meal: to }, f ? { g: gramsOf(x), u: x.u, n: x.n, ...p } : {}); });
+    else if (item) editDay(date, d => { const y = d.food.find(z => z.id === item.id); if (y) Object.assign(y, { meal: to }, f ? { g: gramsOf(x), u: x.u, n: x.n, ...p } : {}); eat(d, to); });
     else { keep(f); addAll(ui, date, [entry(x, to)], brief(name)); onAdded?.(); }
     onClose();
   };
