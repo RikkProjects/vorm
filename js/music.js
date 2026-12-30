@@ -4,14 +4,14 @@
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { t } from './i18n.js';
 import { isDemo } from './store.js';
-import { useUI, Sheet } from './ui.js';
+import { useUI, Sheet, android } from './ui.js';
 import { Icon } from './graphics.js';
 
 const APPS = {
   spotify: ['Spotify', 'spotify:', 'https://open.spotify.com'], apple: ['Apple Music', 'music://', 'https://music.apple.com'], youtube: ['YouTube Music', 'youtubemusic://', 'https://music.youtube.com'],
   soundcloud: ['SoundCloud', 'soundcloud://', 'https://soundcloud.com'], deezer: ['Deezer', 'deezer://', 'https://www.deezer.com'], tidal: ['TIDAL', 'tidal://', 'https://listen.tidal.com'], podcasts: ['Apple Podcasts', 'podcasts://', 'https://podcasts.apple.com'],
 };
-const nameOf = app => APPS[app][0], linkOf = app => APPS[app][/android/i.test(navigator.userAgent) ? 2 : 1];
+const nameOf = app => APPS[app][0], linkOf = app => APPS[app][android ? 2 : 1];
 
 /* ---------- what is saved, and what is playing ---------- */
 

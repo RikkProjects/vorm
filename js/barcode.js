@@ -1,7 +1,7 @@
 // Reads the barcode on food packs (EAN-13, EAN-8 and UPC-A) from the camera. iPhones have no barcode reader for web pages, so this is our own.
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { t } from './i18n.js';
-import { useUI, Sheet, tick } from './ui.js';
+import { useUI, Sheet, tick, android } from './ui.js';
 
 // How wide the four stripes of each digit are, in modules. The left half also uses them backwards.
 const DIGITS = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(s => [...s].map(Number)), BACK = DIGITS.map(d => [...d].reverse());
@@ -91,7 +91,7 @@ export function ScanSheet({ onCode, onClose }) {
       stream = s; video.current.srcObject = s;
       await video.current.play().catch(() => {});
       look();
-    }).catch(e => !gone && setProblem(e.name === 'NotAllowedError' ? t`Vorm isn't allowed to use the camera. Allow it in your iPhone's settings under Safari, or type the number.` : t`The camera didn't start. Type the number under the barcode instead.`));
+    }).catch(e => !gone && setProblem(e.name === 'NotAllowedError' ? (android ? t`Vorm isn't allowed to use the camera. Allow it in your browser's settings, or type the number.` : t`Vorm isn't allowed to use the camera. Allow it in your iPhone's settings under Safari, or type the number.`) : t`The camera didn't start. Type the number under the barcode instead.`));
     return () => { gone = true; clearTimeout(timer); stream?.getTracks().forEach(x => x.stop()); };
   }, []);
   return html`<${Sheet} title=${t`Scan a barcode`} onClose=${onClose}>

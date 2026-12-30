@@ -4,6 +4,9 @@ import { Icon } from './graphics.js';
 import { t, tr, fmt, point } from './i18n.js';
 import { get, isDemo } from './store.js';
 
+// A few things only exist on iPhones, such as Apple Health and separate data for every Home Screen app.
+export const android = /android/i.test(globalThis.navigator?.userAgent ?? '');
+
 export const UI = createContext(null);
 export const useUI = () => useContext(UI);
 

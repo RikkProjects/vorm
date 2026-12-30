@@ -9,9 +9,11 @@ A workout and food tracker that builds the plan around you: your body, your goal
 ## Put it on your iPhone
 
 1. Open https://rikkprojects.github.io/vorm/ in **Safari**.
-2. Tap **Share**. If you don't see it, tap the page menu button in the address bar first, then **Share**.
+2. Tap **Share**. On newer iPhones it is behind the three dots next to the address bar.
 3. Scroll down, tap **Add to Home Screen**, make sure **Open as Web App** is on, and tap **Add**.
-4. Open Vorm from its icon. From now on use the icon, not Safari: the two keep separate data.
+4. Open Vorm from its icon and answer the questions there. From now on use the icon, not Safari: the two keep separate data.
+
+**On Android:** open the link in Chrome, then the browser menu, then **Add to Home screen**. Everything works there too, except the import from Apple Health.
 
 Is there an empty strip under the menu? That is an iPhone bug with apps from the Home Screen. Vorm works around it, but an icon added before version 4 may need to be added again. **Save a backup first** (your profile, then Save a backup), delete the icon, add it again and restore the backup.
 
@@ -54,7 +56,7 @@ The big lifts come first and stay for twelve weeks, so you can see them go up. T
 
 ## Good to know
 
-- **Sharing it:** just send the link. Every phone keeps its own data, so nobody sees what anybody else logs. Updates reach everyone.
+- **Sharing it:** just send the link. Every phone keeps its own data, so nobody sees what anybody else logs. Updates reach everyone. On an iPhone it has to be added to the Home Screen before answering the questions, and the first screen says so.
 - **Backups:** your profile, then **Save a backup**. Do it every week or two. Deleting the app from the Home Screen deletes its data.
 - **Rest timer:** it beeps while the app is open and the phone is unmuted. An iPhone pauses web apps when the screen is locked, so it can't alert you then. The screen stays on during a workout.
 - **Spotify:** needs Premium and a free Client ID from https://developer.spotify.com/dashboard. The steps are in the app. The ID and the sign-in stay on the phone where you entered them, so they are not part of the app that others open. An ID like that works for its owner and up to five more people, so a public release needs Spotify's approval.

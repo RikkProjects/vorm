@@ -2,7 +2,7 @@
 import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { load, flush, today, keepStorage, isDemo, useStore } from './store.js';
 import { t } from './i18n.js';
-import { UI, Toast, NumberSheet } from './ui.js';
+import { UI, Toast, NumberSheet, android } from './ui.js';
 import { Icon, loadArt } from './graphics.js';
 import { Setup, KnownSheet, EditSheet, ReplanSheet } from './setup.js';
 import { Today } from './today.js';
@@ -26,9 +26,15 @@ const SHEETS = {
   profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, music: MusicSheet, musicCode: MusicCodeSheet,
 };
 
-// True on an iPhone when the page is open in Safari instead of from its Home Screen icon.
-const inSafari = 'standalone' in navigator && !navigator.standalone;
-const Banner = () => (isDemo() ? html`<p class="demo">${t`This is a preview with sample data. Nothing you do here is saved.`}</p>` : inSafari && html`<p class="demo">${t`Vorm isn't on your Home Screen yet. Tap Share, then Add to Home Screen, and use it from there. Safari keeps its own separate data.`}</p>`);
+// True on an iPhone when the page is open in a browser instead of from its Home Screen icon. The two keep separate data, so on the
+// very first screen it has to say so before anyone answers a question. Android keeps the data together, so there it is only a tip.
+const inSafari = 'standalone' in navigator && !navigator.standalone, inChrome = android && !matchMedia('(display-mode: standalone)').matches;
+function Banner({ first }) {
+  const text = isDemo() ? t`This is a preview with sample data. Nothing you do here is saved.`
+    : inSafari ? (first ? t`Do this first: in Safari, tap Share (it can be behind the three dots), then Add to Home Screen. Open Vorm from there, because what you enter here doesn't come along.` : t`Vorm isn't on your Home Screen yet. Tap Share, then Add to Home Screen, and use it from there. Safari keeps its own separate data.`)
+      : inChrome && first && t`To use Vorm like any other app, open the browser menu and tap Add to Home screen.`;
+  return text && html`<p class=${`demo${first && !isDemo() ? ' first' : ''}`}>${text}</p>`;
+}
 
 // hello: how a Spotify sign-in ended, when the app was opened by one.
 function App({ hello }) {
@@ -78,7 +84,7 @@ function App({ hello }) {
   const toaster = toast && html`<${Toast} key=${toast.key} toast=${toast} onDone=${() => setToast(null)}/>`;
   return html`<${UI.Provider} value=${ui}>
     <div class="cap"/>
-    ${setup ? html`<div class="full" inert=${busy}><${Banner}/><${Setup}/></div><div class="dock">${!busy && toaster}</div>` : html`
+    ${setup ? html`<div class="full" inert=${busy}><${Banner} first=${!s.ready}/><${Setup}/></div><div class="dock">${!busy && toaster}</div>` : html`
     <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${busy}><${Banner}/><${Screen}/></main>
     <div class="dock">${!busy && toaster}<${RestBar}/>
       <nav aria-label=${t`Main menu`}>${Object.entries(TABS).map(([id, [name]]) => html`<button key=${id} aria-current=${tab === id ? 'page' : null} onClick=${() => ui.go(id)}><${Icon} name=${id}/><span>${name()}</span>${id === 'train' && s.draft && html`<i class="live" aria-label=${t`In progress`}/>`}</button>`)}</nav>

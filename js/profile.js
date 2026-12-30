@@ -7,7 +7,7 @@ import { stockKg } from './loads.js';
 import { monday, addDays, clock } from './logic.js';
 import { LANGS, language, t, tr, fmt, kg, unit, low, dateText, dayShort } from './i18n.js';
 import { useStore, change, exportBackup, readBackup, replaceAll, isDemo, profiles, profileName, switchProfile, addProfile, removeProfile, bodyWeight, speak } from './store.js';
-import { useUI, Sheet, Choice, Switch } from './ui.js';
+import { useUI, Sheet, Choice, Switch, android } from './ui.js';
 import { Icon } from './graphics.js';
 import { hasWeights } from './setup.js';
 import { musicName } from './music.js';
@@ -54,8 +54,8 @@ export function ProfileSheet({ onClose }) {
       <${Num} label=${t`Steps`} value=${goals.steps} unitName="" min=${1000} max=${40000} onSave=${n => set(x => { x.targets.steps = n; })}/>
       ${own && html`<button class="row slim" onClick=${() => { const old = { ...goals }; set(x => { x.targets = { ...worked, steps: x.targets.steps }; }); ui.toast(t`Targets updated`, () => set(x => { x.targets = old; })); }}><span class="grow">${t`Calculate from your profile`}</span><span class="num soft">${unit(worked.kcal, 'kcal')}</span></button>`}</div>
 
-    <h3>${t`Apple Health`}</h3>
-    <div class="group"><${Go} icon="heart" label=${t`Steps and weight from Health`} value=${settings.health ? t`On. Use the Paste button on Today.` : t`Set it up once with a shortcut.`} onClick=${() => ui.stack('health')}/></div>
+    ${!android && html`<h3>${t`Apple Health`}</h3>
+    <div class="group"><${Go} icon="heart" label=${t`Steps and weight from Health`} value=${settings.health ? t`On. Use the Paste button on Today.` : t`Set it up once with a shortcut.`} onClick=${() => ui.stack('health')}/></div>`}
 
     <h3>${t`Music`}</h3>
     <div class="group"><${Go} icon="music" label=${t`Music while you train`} value=${musicName() || t`Control your music without leaving your workout.`} onClick=${() => ui.stack('music')}/></div>
@@ -74,7 +74,7 @@ export function ProfileSheet({ onClose }) {
       <button class="row slim" onClick=${() => { ui.go('today'); addProfile(); }}><${Icon} name="plus"/><span class="grow">${t`Add a profile`}</span></button></div>
 
     <h3>${t`Backup`}</h3>
-    <p class="note">${t`Your data is only on this phone. If you delete the app, it is gone. So save a copy now and then, for example to iCloud Drive.`}</p>
+    <p class="note">${t`Your data is only on this phone. If you delete the app, it is gone. So save a copy now and then, for example to iCloud Drive or Google Drive.`}</p>
     <div class="group"><button class="row slim" onClick=${async () => { const m = await exportBackup(); if (m) ui.toast(m); }}><${Icon} name="save"/><span class="grow">${t`Save a backup`}</span></button>
       <button class="row slim" onClick=${() => file.current.click()}><${Icon} name="restore"/><span class="grow">${t`Restore a backup`}</span></button>
       <input ref=${file} type="file" id="restore" accept="application/json,.json" hidden onChange=${restore}/>
