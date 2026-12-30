@@ -1,7 +1,7 @@
 // Shared pieces: sheets, the number pad, choices, toasts, bars, sound, haptics and keeping the screen on.
 import { html, createContext, useContext, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icon } from './graphics.js';
-import { fmt } from './logic.js';
+import { t, tr, fmt, point } from './i18n.js';
 import { get, isDemo } from './store.js';
 
 export const UI = createContext(null);
@@ -19,7 +19,7 @@ export function Sheet({ title, tall, onClose, children, foot, lead }) {
   }, []);
   return html`<div class="veil" onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${box}>
-      <header>${lead}<h2>${title}</h2><button class="icon-btn solid" aria-label="Close" onClick=${onClose}><${Icon} name="close"/></button></header>
+      <header role="none">${lead}<h2>${title}</h2><button class="icon-btn solid" aria-label=${t`Close`} onClick=${onClose}><${Icon} name="close"/></button></header>
       <div class="sheet-body">${children}</div>
       ${foot && html`<footer>${foot}</footer>`}
     </section>
@@ -27,43 +27,40 @@ export function Sheet({ title, tall, onClose, children, foot, lead }) {
 }
 
 // Our own number pad: big keys, no zooming, and no comma-or-point trouble on an Estonian keyboard.
-export function NumberSheet({ title, value, unit, whole, min = 0, max = 99999, note, save = 'Save', onSave, onClear, onClose }) {
-  const [text, setText] = useState(value == null ? '' : String(value));
-  const [fresh, setFresh] = useState(true);
-  const [error, setError] = useState('');
+export function NumberSheet({ title, value, unit, whole, long, min = 0, max = 99999, note, save = t`Save`, onSave, onClear, onClose }) {
+  // The text lives in a ref too, so two quick taps never work from an old value. fresh: the first digit replaces what was there.
+  const live = useRef({ text: value == null ? '' : String(value), fresh: true });
+  const [{ text, fresh }, show] = useState(live.current), [error, setError] = useState('');
   const press = k => {
-    setError('');
-    setText(t => {
-      const base = fresh && k !== 'back' ? '' : t;
-      if (k === 'back') return fresh ? '' : base.slice(0, -1);
-      if (k === '.') return base.includes('.') ? base : (base || '0') + '.';
-      if (base.replace('.', '').length >= 6 || /\.\d\d$/.test(base)) return base;
-      return base === '0' ? k : base + k;
-    });
-    setFresh(false);
+    const { text: old, fresh: first } = live.current, base = first ? '' : old;
+    let next = base === '0' ? k : base + k;
+    if (k === 'back') next = base.slice(0, -1);
+    else if (k === '.') next = base.includes('.') ? base : `${base || '0'}.`;
+    else if (base.replace('.', '').length >= (long ? 14 : 6) || /\.\d\d$/.test(base)) next = base;
+    live.current = { text: next, fresh: false }; setError(''); show(live.current);
   };
   const done = () => {
-    const n = Number(text);
-    if (text === '' || Number.isNaN(n) || n < min || n > max) { setError(`Enter a number from ${fmt(min)} to ${fmt(max)}.`); return; }
-    onSave(n); onClose();
+    const n = Number(live.current.text);
+    if (live.current.text === '' || Number.isNaN(n) || n < min || n > max) { setError(t`Enter a number from ${min} to ${max}.`); return; }
+    onClose(); onSave(n, live.current.text);
   };
   useEffect(() => {
     const key = e => {
       if (/^\d$/.test(e.key)) press(e.key);
       else if ((e.key === '.' || e.key === ',') && !whole) press('.');
       else if (e.key === 'Backspace') press('back');
-      else if (e.key === 'Enter') { e.preventDefault(); done(); } else return;
+      else if (e.key === 'Enter') { e.preventDefault(); done(); }
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', whole ? null : '.', '0', 'back'];
   return html`<${Sheet} title=${title} onClose=${onClose}>
-    <p class="readout" aria-live="polite"><output class=${fresh ? 'fresh' : ''}>${text || '0'}</output><span>${unit}</span></p>
+    <p class=${`readout${long ? ' long' : ''}`} aria-live="polite"><output class=${fresh ? 'fresh' : ''}>${(text || '0').replace('.', point())}</output><span>${unit}</span></p>
     <p class=${error ? 'note mid error' : 'note mid'}>${error || note || ' '}</p>
-    <div class="keys">${keys.map(k => k == null ? html`<span/>` : html`<button key=${k} aria-label=${k === 'back' ? 'Delete' : k === '.' ? 'Decimal point' : k} onClick=${() => press(k)}>${k === 'back' ? html`<${Icon} name="back"/>` : k}</button>`)}</div>
+    <div class="keys">${keys.map(k => k == null ? html`<span/>` : html`<button key=${k} aria-label=${k === 'back' ? t`Delete` : k === '.' ? t`Decimal point` : k} onClick=${() => press(k)}>${k === 'back' ? html`<${Icon} name="back"/>` : k === '.' ? point() : k}</button>`)}</div>
     <div class="pair">
-      ${onClear && html`<button class="btn quiet" onClick=${() => { onClear(); onClose(); }}>Clear</button>`}
+      ${onClear && html`<button class="btn quiet" onClick=${() => { onClear(); onClose(); }}>${t`Clear`}</button>`}
       <button class="btn" onClick=${done}>${save}</button>
     </div>
   <//>`;
@@ -74,10 +71,17 @@ export const Choice = ({ label, value, options, onPick, wrap }) => html`<div cla
 
 export const Switch = ({ id, label, note, checked, onChange }) => html`<label class="row switch" for=${id}><span class="grow"><b>${label}</b>${note && html`<small>${note}</small>`}</span><input type="checkbox" id=${id} checked=${checked} onChange=${e => onChange(e.target.checked)}/></label>`;
 
+// Minus, a number, plus. label says what the number is, for screen readers.
+export const Stepper = ({ label, value, show = fmt(value), step = 1, min = 0, max = 99, onChange }) => html`<div class="step small" role="group" aria-label=${label}>
+  <button aria-label=${t`Less`} disabled=${value - step < min} onClick=${() => onChange(value - step)}><${Icon} name="minus"/></button><b class="num" aria-live="polite">${show}</b><button aria-label=${t`More`} disabled=${value + step > max} onClick=${() => onChange(value + step)}><${Icon} name="plus"/></button></div>`;
+
+// Big cards to choose from, one or several. options: [[value, title, text, picture], ...]
+export const Cards = ({ label, value, options, onPick, small }) => html`<div class=${`cards${small ? ` grid ${small}` : ''}`} role="group" aria-label=${label}>${options.map(([v, title, text, art]) => { const on = Array.isArray(value) ? value.includes(v) : value === v; return html`<button key=${v} class="card" aria-pressed=${on} onClick=${() => onPick(v)}>${art && html`<span class="card-art">${art}</span>`}<span class="grow"><b>${title}</b>${text && html`<small>${text}</small>`}</span><i class="mark">${on && html`<${Icon} name="check"/>`}</i></button>`; })}</div>`;
+
 export function Meter({ name, value, target, unit = 'g', main }) {
   const share = target ? value / target : 0;
   return html`<div class=${`meter${main ? ' main' : ''}`}>
-    <span>${name}</span><span class="num"><b>${fmt(Math.round(value))}</b> / ${fmt(target)}${unit ? ` ${unit}` : ''}</span>
+    <span>${name}</span><span class="num"><b>${fmt(Math.round(value))}</b> / ${fmt(target)}${unit ? `\u00a0${tr(unit)}` : ''}</span>
     <div class="track" role="progressbar" aria-label=${name} aria-valuenow=${Math.round(value)} aria-valuemin="0" aria-valuemax=${target}><i style=${{ width: `${Math.min(100, share * 100)}%` }}/></div>
   </div>`;
 }

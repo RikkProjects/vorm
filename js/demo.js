@@ -1,38 +1,43 @@
 // Sample data for the preview (open the app with ?demo). It never touches saved data, and the person in it is invented.
-import { DAYS, LIFTS, PLAN_MEALS, MEALS, STOCK, DIALS, walkMinutes } from './plan.js';
-import { FOODS } from './foods.js';
-import { addDays, diffDays, ymd, weekOf, sessionItems, portionOf, goalReps } from './logic.js';
+import { EX } from './exercises.js';
+import { noGear, DIALS } from './gear.js';
+import { makePlan, foodFor } from './coach.js';
+import { FOODS, IDEAS, scaled } from './foods.js';
+import { MEALS, addDays, diffDays, ymd, weekOf, walkMinutes, readyDay, portionOf } from './logic.js';
 
 const START = '2027-01-04';
 let TODAY = '2027-01-25';                                    // Monday of week 4, or the day in ?demo=2027-01-26
 const wobble = i => Math.sin(i * 2.4) * 0.35 + Math.sin(i * 5.1) * 0.2;
 
 function make() {
-  const food = (meal, pick, share = 1) => PLAN_MEALS[meal][pick].items.map(([id, g], i) => {
-    const f = FOODS.find(x => x.id === id), grams = Math.round(g * share);
-    return { id: `d${meal}${pick}${i}${share}`, food: id, name: f.name, meal, g: grams, ...portionOf(f, grams) };
-  });
-  const settings = { startDate: START, startWeight: 90, goalWeight: 82, height: 180, bar: 20, curlBar: 10, stock: STOCK, dial: DIALS.ten, starts: {}, notes: { benchH: 'Safety bars in hole 7, thumbs on the rings.' } };
-  const days = {}, sessions = [];
+  const g = noGear();
+  const s = {
+    v: 3, ready: true,
+    profile: { name: 'Alex', sex: 'm', age: 34, height: 182, weight: 90, goalWeight: 82, goal: 'lose', level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: { bench: { kg: 80, r: 3 } } },
+    gear: { ...g, have: ['barbell', 'ezbar', 'rack', 'bench', 'pullup', 'pushboard', 'dumbbells', 'treadmill'], plates: { ...g.plates, 20: 2, 15: 6, 10: 2, 5: 4 }, db: { n: 1, list: [...DIALS.ten] } },
+    settings: { startDate: START, startWeight: 90, notes: { bench: 'Safety bars in hole 7, thumbs on the rings.' } }, days: {}, sessions: [],
+  };
+  s.plan = makePlan(s); s.settings.targets = foodFor(s.profile, s.plan);
+  const food = (meal, pick, share) => scaled(IDEAS[meal][pick].items, s.settings.targets.kcal * share).map(([id, grams], i) => { const f = FOODS.find(x => x.id === id); return { id: `d${meal}${pick}${i}${share}`, food: id, name: f.name, meal, g: grams, ...portionOf(f, grams) }; });
   for (let i = 0; i <= diffDays(START, TODAY); i++) {
-    const date = addDays(START, i), di = i % 7, week = weekOf(START, date), last = date === TODAY, d = days[date] = {};
+    const date = addDays(START, i), di = i % 7, week = weekOf(START, date), last = date === TODAY, d = s.days[date] = {}, D = s.plan.week[di];
     if (di !== 5) d.weight = Math.round((90 - Math.min(1.1, i * 0.09) - i * 0.066 + wobble(i)) * 10) / 10;
     if (di === 6 || i === 0) d.waist = Math.round((96.5 - i * 0.11) * 2) / 2;
     d.steps = last ? 3400 : 6200 + Math.round((Math.sin(i * 1.7) + 1) * 1400 / 100) * 100;
     d.food = MEALS.filter((m, k) => !last || k < 2).flatMap((m, k) => food(m, (i + k) % 2, last || (i + k) % 5 ? 1 : 1.1));
     if (last) continue;
-    if (DAYS[di].type === 'walk') sessions.push({ id: `w${i}`, type: 'walk', date, start: i, mins: walkMinutes(week.n) });
-    if (DAYS[di].type === 'lift') {
+    if (D.type === 'walk') s.sessions.push({ id: `w${i}`, type: 'walk', kind: s.plan.cardio, date, start: i, mins: walkMinutes(week.n) });
+    if (D.type === 'lift') {
       // Follows the plan, sometimes a rep better, sometimes a rep short.
-      const lifts = Object.fromEntries(sessionItems({ day: di, week, sessions, settings, date }).map((it, k) => {
-        const strong = ['squat', 'dead', 'rdl'].includes(it.id) && week.n < 3, L = LIFTS[it.id];
-        const sets = it.sets.map((x, n) => ({ kg: x.kg, r: L.kind === 'time' ? x.r : Math.max(L.lo, Math.min((goalReps(it.id, x.kg, settings) ?? 20) + 1, x.r + (strong ? 1 : [1, 0, 1, 0, -1][(k + n + week.n) % 5]))) }));
-        return [it.id, { sets, left: L.kind === 'time' ? null : strong ? 4 : [2, 1, 1][(k + week.n) % 3] }];
+      const lifts = Object.fromEntries(readyDay(s, di, week, date).map((it, k) => {
+        const strong = ['squat', 'dead', 'rdl'].includes(it.id) && week.n < 3, timed = EX[it.id].kind === 'time';
+        const sets = it.plan.map((x, n) => ({ kg: x.kg, r: timed ? x.r : Math.max(it.lo, Math.min((x.goal ?? 20) + 1, x.r + (strong ? 1 : [1, 0, 1, 0, -1][(k + n + week.n) % 5]))) }));
+        return [it.id, { sets, left: timed ? null : strong ? 4 : [2, 1, 1][(k + week.n) % 3], range: [it.lo, it.hi], ...(it.role ? { role: it.role } : {}) }];
       }));
-      sessions.push({ id: `s${i}`, type: 'lift', day: di, date, week: week.n, easy: week.easy, short: false, start: i, mins: [47, 0, 51, 0, 54][di], lifts });
+      s.sessions.push({ id: `s${i}`, type: 'lift', day: di, name: D.name, date, week: week.n, easy: week.easy, short: false, start: i, mins: [57, 0, 61, 0, 64][di] ?? 60, lifts });
     }
   }
-  return { v: 2, settings, days, sessions };
+  return s;
 }
 
 export function demo(day) {

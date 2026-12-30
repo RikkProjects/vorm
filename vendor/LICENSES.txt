@@ -4,7 +4,9 @@ vendor/preact-htm.js bundles two libraries: Preact and htm.
 js/icons.js: Lucide icons, ISC.
 js/body.js: muscle map from react-native-body-highlighter, MIT. The licence text is in that file.
 js/art.js: exercise drawings from Everkinetic, CC BY-SA 4.0. Changes are listed in that file.
-fonts/: Archivo, SIL Open Font License. See fonts/LICENSE-archivo.txt.
+fonts/: Archivo and Golos Text, SIL Open Font License. See fonts/LICENSE-archivo.txt and fonts/LICENSE-golos.txt.
+js/foods.js: food values from USDA FNDDS 2019-2020 and SR28 (public domain), product labels and own recipes.
+Packaged foods are looked up in Open Food Facts, Open Database License (ODbL) 1.0: https://world.openfoodfacts.org
 
 ===== Preact: MIT =====
 

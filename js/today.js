@@ -1,87 +1,92 @@
+// The first screen: what to do today, what you have eaten, and your body numbers.
 import { html } from '../vendor/preact-htm.js';
-import { DAYS, LIFTS, WEEKS, titleOf, walkMinutes } from './plan.js';
-import { weekOf, dayIndex, dayName, dateText, parse, monday, addDays, diffDays, sessionItems, ladder, sideText, targetsFor, sum, mealForHour, average7, countSets, volume, recordsIn, muscleSets, barWeight, usesBar, planText, fmt } from './logic.js';
-import { useStore, dayOf, editDay, change, now } from './store.js';
+import { EX } from './exercises.js';
+import { workoutName, cardioName, minutesFor } from './coach.js';
+import { usesBar, sideText } from './loads.js';
+import { recordsIn } from './strength.js';
+import { WEEKS, weekOf, walkMinutes, dayIndex, monday, addDays, diffDays, readyDay, targetsFor, sum, average7, countSets, volume, muscleSets, planText } from './logic.js';
+import { t, tr, fmt, kg as kgText, unit, parse, dayName, dayLetter, dateText } from './i18n.js';
+import { useStore, dayOf, editDay, change, bodyWeight } from './store.js';
 import { useUI, Meter } from './ui.js';
-import { Icon, LoadedBar, BodyMap, Ring, Thumb } from './graphics.js';
-import { startLifting, startWalk, logWalk } from './train.js';
-
-const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+import { Icon, LoadedBar, BodyMap, Figure, Ring, Thumb, hasArt } from './graphics.js';
+import { startLifting, startCardio, logCardio, barOf, perText, paceText, RecordRows } from './train.js';
+import { pasteHealth } from './health.js';
+import { AskFood } from './food.js';
+import { Avatar } from './profile.js';
 
 export function Today() {
-  const ui = useUI(), s = useStore(), { date } = ui;
-  const { settings } = s, day = dayOf(date), di = dayIndex(date), D = DAYS[di];
-  const week = weekOf(settings.startDate, date), target = targetsFor(settings, date);
+  const ui = useUI(), s = useStore(), { date } = ui, { settings, plan, profile } = s;
+  const day = dayOf(date), di = dayIndex(date), D = plan.week[di], lift = D.type === 'lift' && D.items.length > 0;
+  const week = weekOf(settings.startDate, date), target = targetsFor(s, date), cardio = cardioName(plan.cardio);
   const done = s.sessions.filter(x => x.date === date), mon = monday(date), dates = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
   const thisWeek = s.sessions.filter(x => x.date >= mon && x.date <= dates[6]);
-  const missed = week ? DAYS.map((d, i) => i).filter(i => i < di && DAYS[i].type === 'lift' && !thisWeek.some(x => x.day === i)) : [];
-  const lifting = done.find(x => x.day === di) ?? done.find(x => x.type === 'lift'), walked = done.find(x => x.type === 'walk');
+  const missed = week ? [0, 1, 2, 3, 4, 5, 6].filter(i => i < di && plan.week[i].items?.length && !thisWeek.some(x => x.day === i)) : [];
+  const lifted = done.find(x => x.day === di) ?? done.find(x => x.type === 'lift'), walked = done.find(x => x.type === 'walk');
   const eaten = sum(day.food ?? []), left = target.kcal - eaten.kcal;
+  const go = (i, short = false) => { startLifting(i, short, date); ui.go('train'); };
 
   let hero;
   if (s.draft) {
-    const d = s.draft, sets = d.items?.flatMap(i => i.sets) ?? [], n = sets.filter(x => x.done).length;
-    hero = html`<section class="panel hero"><h2>${d.type === 'walk' ? 'Walk in progress' : 'Workout in progress'}</h2><p>${d.type === 'walk' ? 'The timer is running.' : `${titleOf(d.day)}, ${n} of ${sets.length} sets done.`}</p>
-      ${sets.length > 0 && html`<div class="track"><i style=${{ width: `${n / sets.length * 100}%` }}/></div>`}<button class="btn" onClick=${() => ui.go('train')}>Continue</button></section>`;
+    const d = s.draft, sets = d.items?.flatMap(i => i.sets) ?? [], n = sets.filter(x => x.done).length, walk = d.type === 'walk';
+    hero = html`<section class="panel hero"><p class="ok-text">${t`In progress`}</p><h2>${walk ? cardioName(d.kind) : workoutName(d.name)}</h2><p>${walk ? t`The timer is running.` : t`${n} of ${sets.length} sets`}</p>
+      ${sets.length > 0 && html`<div class="track"><i style=${{ width: `${n / sets.length * 100}%` }}/></div>`}<button class="btn" onClick=${() => ui.go('train')}>${t`Continue`}</button></section>`;
   } else if (!week) {
     const n = diffDays(date, settings.startDate);
-    hero = html`<section class="panel hero"><h2>Starts ${n === 1 ? 'tomorrow' : `${dayName(settings.startDate)} ${dateText(settings.startDate)}`}</h2><p>${n === 1 ? 'One day' : `${NUMBER[n] ?? n} days`} to go. You can log food and weight already.</p>
-      <div class="hero-bar"><${LoadedBar} list=${[20, 15, 10, 5]} radius=${62} label="A loaded bar"/></div>
-      <button class="btn quiet" onClick=${() => { const old = settings.startDate; change(x => { x.settings.startDate = mon; }); ui.toast('This is week 1 now', () => change(x => { x.settings.startDate = old; })); }}>Start this week instead</button></section>`;
-  } else if (lifting) {
-    const records = recordsIn(lifting, s.sessions.filter(x => x.date < date)), works = muscleSets([lifting]), most = Math.max(...Object.values(works), 1);
-    hero = html`<section class="panel hero"><div class="session-head"><div class="grow"><p class="ok-text"><${Icon} name="check"/>Workout done</p><h2>${titleOf(lifting.day)}</h2></div><${BodyMap} crop works=${Object.fromEntries(Object.entries(works).map(([m, v]) => [m, v / most]))} label="Muscles you trained"/></div>
-      <div class="tiles three"><div><small>Time</small><b>${lifting.mins} min</b></div><div><small>Sets</small><b>${countSets(lifting)}</b></div><div><small>Moved</small><b>${fmt(Math.round(volume(lifting)))} kg</b></div></div>
-      ${records.length > 0 && html`<div class="group gold">${records.slice(0, 4).map(r => html`<div class="row slim" key=${r.id}><${Icon} name="trophy"/><span class="grow">${LIFTS[r.id].name}</span><b class="num">${r.kg ? `${fmt(r.kg)} kg × ${r.r}` : `${r.r}${LIFTS[r.id].kind === 'time' ? ' s' : ' reps'}`}</b></div>`)}</div>`}</section>`;
-  } else if (D.type === 'lift') {
-    const items = sessionItems({ day: di, week, sessions: s.sessions, settings, date }), first = items.find(i => usesBar(i.id)), kg = first.sets[0].kg;
-    const list = ladder(first.sets.map(x => x.kg), barWeight(first.id, settings), settings.stock).at(kg);
-    hero = html`<section class="panel hero"><h2>${D.title}</h2><p>${week.easy ? 'Easy week: same weights, fewer sets, more food.' : `${NUMBER[items.length]} exercises, about ${D.mins} minutes.`}</p>
-      <div class="hero-bar"><${LoadedBar} list=${list} radius=${64} label=${`${LIFTS[first.id].name}, ${fmt(kg)} kg. ${sideText(list)}`}/></div>
-      <p class="hero-load"><b>${LIFTS[first.id].name} ${fmt(kg)} kg</b><span>${sideText(list)}</span></p>
-      <button class="btn" onClick=${() => { startLifting(di, false, date); ui.go('train'); }}>Start workout</button>
-      <ul class="then">${items.slice(1).map(i => html`<li key=${i.id}><span>${LIFTS[i.id].name}</span><span class="num">${planText(i.id, i.sets)}</span></li>`)}</ul></section>`;
+    hero = html`<section class="panel hero"><h2>${n === 1 ? t`Your plan starts tomorrow` : t`Your plan starts on ${dateText(settings.startDate)}`}</h2><p>${t`You can log food and weight already.`}</p>
+      <div class="hero-bar"><${LoadedBar} list=${[20, 15, 10, 5]} radius=${62} label=${t`A loaded bar`}/></div>
+      <button class="btn quiet" onClick=${() => { const old = settings.startDate; change(x => { x.settings.startDate = mon; }); ui.toast(t`This is week 1 now`, () => change(x => { x.settings.startDate = old; })); }}>${t`Start this week instead`}</button></section>`;
+  } else if (lifted) {
+    const records = recordsIn(lifted, s.sessions.filter(x => x.date < date)), works = muscleSets([lifted]), most = Math.max(...Object.values(works), 1), moved = Math.round(volume(lifted));
+    hero = html`<section class="panel hero"><div class="session-head"><div class="grow"><p class="ok-text"><${Icon} name="check"/>${t`Workout done`}</p><h2>${workoutName(lifted.name)}</h2></div><${BodyMap} crop works=${Object.fromEntries(Object.entries(works).map(([m, v]) => [m, v / most]))} label=${t`Muscles trained in this workout`}/></div>
+      <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(lifted.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${countSets(lifted)}</b></div>${moved > 0 && html`<div><small>${t`Total moved`}</small><b>${kgText(moved)}</b></div>`}</div>
+      ${records.length > 0 && html`<${RecordRows} records=${records.slice(0, 4)}/>`}</section>`;
+  } else if (lift) {
+    const items = readyDay(s, di, week, date), first = items.find(i => usesBar(i.id)) ?? items[0], { kg } = first.plan[0], list = barOf(first.id, first.plan, s.gear)?.at(kg), name = tr(EX[first.id].name);
+    hero = html`<section class="panel hero"><h2>${workoutName(D.name)}</h2><p>${week.easy ? t`Easy week: same weights, fewer sets, more food.` : t`${items.length} exercises, about ${minutesFor(D.items, settings)} min`}</p>
+      ${list ? html`<div class="hero-bar"><${LoadedBar} list=${list} radius=${64} label=${`${name}, ${kgText(kg)}. ${sideText(list)}`}/></div><p class="hero-load"><b>${name} ${kgText(kg)}</b><span>${sideText(list)}</span></p>`
+        : html`<div class="hero-fig">${hasArt(first.id) ? html`<${Figure} id=${first.id}/>` : html`<${BodyMap} crop works=${EX[first.id].works} label=${name}/>`}</div><p class="hero-load"><b>${name}</b><span>${perText(first.id, first.plan)}</span></p>`}
+      <button class="btn" onClick=${() => go(di)}>${t`Start workout`}</button>
+      <ul class="then">${items.filter(i => i !== first).map(i => html`<li key=${i.id}><span>${tr(EX[i.id].name)}</span><span class="num">${planText(i.id, i.plan)}</span></li>`)}</ul></section>`;
   } else if (D.type === 'walk') {
     const mins = walkMinutes(week.n);
-    hero = html`<section class="panel hero"><h2>${walked ? 'Walk done' : D.title}</h2><p>${walked ? `${walked.mins} minutes. ${walked.mins >= mins ? 'That is the full target.' : `The target is ${mins}.`}` : 'At a pace where you can talk but not sing.'}</p>
-      ${!walked && html`<p class="huge num">${mins}<small>minutes</small></p><div class="pair"><button class="btn quiet" onClick=${() => { const undo = logWalk(mins, date); ui.toast(`${mins}-minute walk logged`, undo); }}>Log ${mins} min</button><button class="btn" onClick=${() => { startWalk(date); ui.go('train'); }}>Start timer</button></div>`}</section>`;
-  } else hero = html`<section class="panel hero"><h2>${D.title}</h2><p>${di === 6 ? 'No training today. Take five minutes for the check-in.' : `No training today. Walk to ${fmt(target.steps)} steps and eat well.`}</p>${di === 6 && html`<button class="btn" onClick=${() => ui.go('progress')}>Do the check-in</button>`}</section>`;
+    hero = html`<section class="panel hero">${walked && html`<p class="ok-text"><${Icon} name="check"/>${t`Done`}</p>`}<h2>${cardio}</h2><p>${walked ? (walked.mins >= mins ? t`${walked.mins} minutes, the full target.` : t`${walked.mins} minutes. The target is ${mins}.`) : paceText(plan.cardio)}</p>
+      ${!walked && html`<p class="huge num">${mins}<small>${t`minutes`}</small></p><div class="pair"><button class="btn quiet" onClick=${() => logCardio(ui, mins, date)}>${t`Log ${mins} min`}</button><button class="btn" onClick=${() => { startCardio(date); ui.go('train'); }}>${t`Start timer`}</button></div>`}</section>`;
+  } else hero = html`<section class="panel hero"><h2>${t`Rest day`}</h2><p>${t`No training today. Walk to ${target.steps} steps and eat well.`}</p></section>`;
 
   const setSteps = n => editDay(date, d => { d.steps = n; });
   const weigh = n => { editDay(date, d => { d.weight = n; }); if (settings.startWeight == null) change(x => { x.settings.startWeight = n; }); };
   const avg = average7(s.days, date), lastWaist = Object.keys(s.days).filter(d => s.days[d].waist > 0 && d <= date).sort().at(-1), waistDue = !lastWaist || diffDays(lastWaist, date) >= 6;
   const ask = {
-    weight: () => ui.open('number', { title: 'Weight this morning', value: day.weight ?? (avg ? Math.round(avg * 10) / 10 : settings.startWeight), unit: 'kg', min: 40, max: 250, note: 'After the toilet, before breakfast.', onSave: weigh, onClear: day.weight ? () => editDay(date, d => { delete d.weight; }) : null }),
-    steps: () => ui.open('number', { title: 'Steps today', value: day.steps ?? null, unit: 'steps', whole: true, max: 100000, onSave: setSteps, onClear: day.steps ? () => setSteps(0) : null }),
-    waist: () => ui.open('number', { title: 'Waist at the navel', value: day.waist ?? s.days[lastWaist]?.waist ?? null, unit: 'cm', min: 50, max: 200, note: settings.height ? `Goal: under ${fmt(settings.height / 2, 1)} cm, half your height.` : 'Breathe out normally, then measure.', onSave: n => editDay(date, d => { d.waist = n; }), onClear: day.waist ? () => editDay(date, d => { delete d.waist; }) : null }),
+    weight: () => ui.open('number', { title: t`Weight this morning`, value: day.weight ?? (avg ? Math.round(avg * 10) / 10 : bodyWeight(s)), unit: tr('kg'), min: 35, max: 300, note: t`After the toilet, before breakfast.`, onSave: weigh, onClear: day.weight ? () => editDay(date, d => { delete d.weight; }) : null }),
+    steps: () => ui.open('number', { title: t`Steps today`, value: day.steps ?? null, unit: t`steps`, whole: true, max: 100000, onSave: setSteps, onClear: day.steps ? () => setSteps(0) : null }),
+    waist: () => ui.open('number', { title: t`Waist at the navel`, value: day.waist ?? s.days[lastWaist]?.waist ?? null, unit: tr('cm'), min: 50, max: 200, note: profile.height ? t`Healthy is under ${Math.round(profile.height / 2)} cm, half your height.` : t`Breathe out normally, then measure.`, onSave: n => editDay(date, d => { d.waist = n; }), onClear: day.waist ? () => editDay(date, d => { delete d.waist; }) : null }),
   };
-  const steps = day.steps ?? 0;
+  const steps = day.steps ?? 0, unfinished = !profile.sex || !profile.age || !profile.height || !profile.weight;
 
   return html`
-    <div class="page-head"><div><h1>${dayName(date)}</h1><p>${dateText(date)}${week ? `, week ${week.inBlock} of ${WEEKS}` : ''}</p></div><button class="icon-btn solid" aria-label="Settings" onClick=${() => ui.open('settings')}><${Icon} name="settings"/></button></div>
-    <section class="strip" aria-label="This week">${dates.map((d, i) => {
-      const type = DAYS[i].type, hit = thisWeek.some(x => (type === 'lift' ? x.day === i : type === 'walk' ? x.type === 'walk' && x.date === d : false));
-      return html`<div key=${d} class=${`${d === date ? 'now ' : ''}${hit ? 'hit' : ''}`} role="img" aria-label=${`${dayName(d)}: ${DAYS[i].title}${hit ? ', done' : ''}`}><span>${dayName(d)[0]}</span><b class="num">${parse(d).getDate()}</b><i class=${`is-${type}`}>${hit && html`<${Icon} name="check"/>`}</i></div>`;
+    <div class="page-head"><div><h1>${dayName(date)}</h1><p>${dateText(date)}${week ? `, ${t`week ${week.inBlock} of ${WEEKS}`}` : ''}</p></div><button class="avatar" aria-label=${t`Profile and settings`} onClick=${() => ui.open('profile')}><${Avatar}/></button></div>
+    <section class="strip" aria-label=${t`This week`}>${dates.map((d, i) => {
+      const { type, name } = plan.week[i], hit = thisWeek.some(x => (type === 'lift' ? x.day === i : type === 'walk' ? x.type === 'walk' && x.date === d : false)), what = type === 'lift' ? workoutName(name) : type === 'walk' ? cardio : t`Rest day`;
+      return html`<div key=${d} class=${`${d === date ? 'now ' : ''}${hit ? 'hit' : ''}`} role="img" aria-label=${`${dayName(d)}: ${what}${hit ? `, ${t`done`}` : ''}`}><span>${dayLetter(d)}</span><b class="num">${parse(d).getDate()}</b><i class=${`is-${type}`}>${hit && html`<${Icon} name="check"/>`}</i></div>`;
     })}</section>
     ${hero}
-    ${missed.length > 0 && !lifting && !s.draft && D.type !== 'lift' && html`<div class="group"><button class="row" onClick=${() => { startLifting(missed.at(-1), false, date); ui.go('train'); }}>
-      <${Thumb} id=${DAYS[missed.at(-1)].lifts[0]}/><span class="grow"><b>${dayName(dates[missed.at(-1)])}'s workout is still open</b><small>${DAYS[missed.at(-1)].title}. Do it today and carry on.</small></span><${Icon} name="right"/></button></div>`}
+    ${missed.length > 0 && !lifted && !s.draft && !lift && html`<div class="group"><button class="row" onClick=${() => go(missed.at(-1))}>
+      <${Thumb} id=${plan.week[missed.at(-1)].items[0].id}/><span class="grow"><b>${t`Still open from ${dayName(dates[missed.at(-1)])}`}</b><small>${t`${workoutName(plan.week[missed.at(-1)].name)}. Do it today and carry on.`}</small></span><${Icon} name="right"/></button></div>`}
+    ${di === 6 && week && html`<div class="group"><button class="row" onClick=${() => ui.go('progress')}><${Icon} name="checkin"/><span class="grow"><b>${t`Weekly check-in`}</b><small>${t`See if your food target still fits. It takes a minute.`}</small></span><${Icon} name="right"/></button></div>`}
+    ${unfinished && html`<div class="group"><button class="row" onClick=${() => ui.open('edit', { part: 'you' })}><${Icon} name="person"/><span class="grow"><b>${t`Finish your profile`}</b><small>${t`Your age, height and weight set your calories and weights.`}</small></span><${Icon} name="right"/></button></div>`}
 
-    ${(settings.height == null || settings.goalWeight == null) && html`<h2 class="section">Two numbers to start</h2><div class="group setup">
-      ${[['height', 'Your height', 'cm', 120, 230, 'Used for your waist goal.'], ['goalWeight', 'Your goal weight', 'kg', 40, 250, 'Used on the Progress screen.']].map(([k, name, unit, min, max, why]) => html`<div class="row" key=${k}><span class="grow"><b>${name}</b><small>${settings[k] ? `${fmt(settings[k])} ${unit}` : why}</small></span>
-        <button class="chip" onClick=${() => ui.open('number', { title: name, value: settings[k], unit, min, max, note: 'Stays on this phone.', onSave: n => change(x => { x.settings[k] = n; }) })}>${settings[k] ? 'Change' : 'Add'}</button></div>`)}</div>`}
-
-    <div class="section-head"><h2>Food</h2><button class="text-btn" onClick=${() => ui.go('food')}>See the day</button></div>
+    <div class="section-head"><h2>${t`Food`}</h2><button class="text-btn" onClick=${() => ui.go('food')}>${t`See the day`}</button></div>
+    <${AskFood} date=${date}/>
     <section class="panel food-card">
-      <${Ring} share=${eaten.kcal / target.kcal}><b class="num">${fmt(Math.abs(left))}</b><small>kcal ${left < 0 ? 'over' : 'left'}</small><//>
-      <div class="meters"><${Meter} name="Protein" value=${eaten.p} target=${target.p} main/><${Meter} name="Carbs" value=${eaten.c} target=${target.c}/><${Meter} name="Fat" value=${eaten.f} target=${target.f}/></div>
-      <button class="btn quiet" onClick=${() => ui.open('addFood', { date, meal: mealForHour(now().getHours()) })}><${Icon} name="plus"/>Add food</button>
+      <${Ring} share=${eaten.kcal / target.kcal}><b class="num">${fmt(Math.abs(left))}</b><small>${left < 0 ? t`kcal over` : t`kcal left`}</small><//>
+      <div class="meters"><${Meter} name=${t`Protein`} value=${eaten.p} target=${target.p} main/><${Meter} name=${t`Carbs`} value=${eaten.c} target=${target.c}/><${Meter} name=${t`Fat`} value=${eaten.f} target=${target.f}/></div>
     </section>
 
-    <h2 class="section">Body</h2>
+    <h2 class="section">${t`Your body`}</h2>
     <div class="body-tiles">
-      <button class="tile" aria-label=${day.weight ? `Weight ${fmt(day.weight, 1)} kg, change` : 'Weigh in'} onClick=${ask.weight}><small><${Icon} name="weight"/>Weight</small><b class="num">${day.weight ? html`${fmt(day.weight, 1)}<i>kg</i>` : 'Weigh in'}</b><small>${avg ? `7-day average ${fmt(avg, 1)}` : 'Before breakfast'}</small></button>
-      <div class="tile steps"><button aria-label=${`Steps ${fmt(steps)}, change`} onClick=${ask.steps}><small><${Icon} name="walk"/>Steps</small><b class="num">${fmt(steps)}</b><span class="track"><i style=${{ width: `${Math.min(100, steps / target.steps * 100)}%` }}/></span></button><button class="chip" onClick=${() => setSteps(steps + 1000)}>+1,000</button></div>
-      ${(waistDue || day.waist) && html`<button class="tile wide" onClick=${ask.waist}><small><${Icon} name="waist"/>Waist</small><b class="num">${day.waist ? html`${fmt(day.waist, 1)}<i>cm</i>` : 'Measure'}</b><small>${day.waist ? 'Measured today' : lastWaist ? `Last ${fmt(s.days[lastWaist].waist, 1)} cm, ${dateText(lastWaist)}` : 'Once a week, at the navel'}</small></button>`}
+      <button class="tile" aria-label=${day.weight ? t`Weight ${day.weight} kg, change` : t`Weigh in`} onClick=${ask.weight}><small><${Icon} name="weight"/>${t`Weight`}</small><b class="num">${day.weight ? html`${fmt(day.weight, 1)}<i>${tr('kg')}</i>` : t`Weigh in`}</b><small>${avg ? t`7-day average ${fmt(avg, 1)}` : t`Before breakfast`}</small></button>
+      <div class="tile steps"><button aria-label=${t`${steps} steps, change`} onClick=${ask.steps}><small><${Icon} name="walk"/>${t`Steps`}</small><b class="num">${fmt(steps)}</b><span class="track"><i style=${{ width: `${Math.min(100, steps / target.steps * 100)}%` }}/></span></button>
+        <button class="chip" onClick=${() => (settings.health ? pasteHealth(ui) : setSteps(steps + 1000))}>${settings.health ? html`<${Icon} name="paste"/>${t`Paste`}` : `+${fmt(1000)}`}</button></div>
+      ${(waistDue || day.waist) && html`<button class="tile wide" onClick=${ask.waist}><small><${Icon} name="waist"/>${t`Waist`}</small><b class="num">${day.waist ? html`${fmt(day.waist, 1)}<i>${tr('cm')}</i>` : t`Measure`}</b><small>${day.waist ? t`Measured today` : lastWaist ? t`Last time ${fmt(s.days[lastWaist].waist, 1)} cm, ${dateText(lastWaist)}` : t`Once a week, at the navel`}</small></button>`}
     </div>`;
 }

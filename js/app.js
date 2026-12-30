@@ -1,30 +1,42 @@
+// Puts the screens together: tabs, sheets, toasts, the theme and starting up.
 import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { load, flush, today, keepStorage, isDemo, useStore } from './store.js';
+import { t } from './i18n.js';
 import { UI, Toast, NumberSheet } from './ui.js';
-import { Icon, Defs } from './graphics.js';
+import { Icon, Defs, loadArt } from './graphics.js';
+import { Setup, KnownSheet, EditSheet, ReplanSheet } from './setup.js';
 import { Today } from './today.js';
-import { Train, FinishSheet, LibrarySheet, RestBar } from './train.js';
+import { Train, FinishSheet, RestBar } from './train.js';
 import { LoadSheet, DialSheet, LiftSheet, NoteSheet } from './lift.js';
-import { Food, AddFoodSheet, AmountSheet, NewFoodSheet, QuickAddSheet } from './food.js';
+import { PlanSheet, SlotSheet, SwapSheet, LibrarySheet } from './planedit.js';
+import { Food, AddFoodSheet, AmountSheet, NewFoodSheet, QuickAddSheet, ScanSheet } from './food.js';
 import { Progress, HistorySheet, WeighinsSheet, TextSheet } from './progress.js';
-import { SettingsSheet, DialEditSheet } from './settings.js';
+import { ProfileSheet } from './profile.js';
+import { HealthSheet } from './health.js';
+import { MusicSheet, MusicCodeSheet, comeBack } from './music.js';
 
-const TABS = [['today', 'Today', Today], ['train', 'Workout', Train], ['food', 'Food', Food], ['progress', 'Progress', Progress]];
+const TABS = { today: [() => t`Today`, Today], train: [() => t`Workout`, Train], food: [() => t`Food`, Food], progress: [() => t`Progress`, Progress] };
 const SHEETS = {
-  number: NumberSheet, finish: FinishSheet, load: LoadSheet, dial: DialSheet, lift: LiftSheet, note: NoteSheet, library: LibrarySheet,
-  addFood: AddFoodSheet, amount: AmountSheet, newFood: NewFoodSheet, quickAdd: QuickAddSheet,
-  history: HistorySheet, weighins: WeighinsSheet, settings: SettingsSheet, dialEdit: DialEditSheet, text: TextSheet,
+  number: NumberSheet, text: TextSheet,
+  finish: FinishSheet, load: LoadSheet, dial: DialSheet, lift: LiftSheet, note: NoteSheet,
+  plan: PlanSheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet,
+  addFood: AddFoodSheet, amount: AmountSheet, newFood: NewFoodSheet, quickAdd: QuickAddSheet, scan: ScanSheet,
+  history: HistorySheet, weighins: WeighinsSheet,
+  profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, music: MusicSheet, musicCode: MusicCodeSheet,
 };
 
 // True on an iPhone when the page is open in Safari instead of from its Home Screen icon.
 const inSafari = 'standalone' in navigator && !navigator.standalone;
+const Banner = () => (isDemo() ? html`<p class="demo">${t`Preview with sample data. Nothing you tap here is saved.`}</p>` : inSafari && html`<p class="demo">${t`Not installed yet: tap Share, then Add to Home Screen. Log everything in that app, because Safari keeps its own separate copy.`}</p>`);
 
-function App() {
+// hello: how a Spotify sign-in ended, when the app was opened by one.
+function App({ hello }) {
   const s = useStore();
   const [tab, setTab] = useState('today');
   const [sheets, setSheets] = useState([]);           // last one is on top
   const [toast, setToast] = useState(null);
   const [date, setDate] = useState(today());
+  const [, drawn] = useState(false);
   const page = useRef(null);
 
   useEffect(() => { document.documentElement.dataset.theme = s.settings.theme; }, [s.settings.theme]);
@@ -32,42 +44,47 @@ function App() {
     const check = () => { if (document.hidden) flush(); else setDate(today()); };
     document.addEventListener('visibilitychange', check);
     addEventListener('pagehide', flush);
-    const t = setInterval(check, 60000);
+    const timer = setInterval(check, 60000);
     addEventListener('pointerdown', keepStorage, { once: true });
-    return () => { document.removeEventListener('visibilitychange', check); removeEventListener('pagehide', flush); clearInterval(t); };
+    loadArt().then(() => drawn(true)).catch(() => {});
+    return () => { document.removeEventListener('visibilitychange', check); removeEventListener('pagehide', flush); clearInterval(timer); };
   }, []);
   useEffect(() => { page.current?.scrollTo(0, 0); }, [tab]);
 
   const ui = useMemo(() => ({
     date,
-    go: t => { setSheets([]); setTab(t); page.current?.scrollTo(0, 0); },
+    go: id => { setSheets([]); setTab(id); page.current?.scrollTo(0, 0); },
     open: (name, props = {}) => setSheets([{ name, props, key: Math.random() }]),
     stack: (name, props = {}) => setSheets(l => [...l, { name, props, key: Math.random() }]),
-    toast: (text, run, label = 'Undo') => setToast({ text, run, label, key: Math.random() }),
+    toast: (text, run, label = t`Undo`) => setToast({ text, run, label, key: Math.random() }),
   }), [date]);
+
+  useEffect(() => {
+    if (hello?.code) ui.open('musicCode', hello);
+    else if (hello) ui.toast(hello === 'connected' ? t`Spotify is connected` : t`Spotify didn't connect. Try again under Music.`);
+  }, []);
 
   // A newer version arrived while the app was open.
   useEffect(() => {
     const sw = navigator.serviceWorker;
     if (isDemo() || !sw?.controller) return;
-    const ready = () => ui.toast('Vorm was updated', () => { flush(); location.reload(); }, 'Reload');
+    const ready = () => ui.toast(t`Vorm was updated`, () => { flush(); location.reload(); }, t`Reload`);
     sw.addEventListener('controllerchange', ready);
     return () => sw.removeEventListener('controllerchange', ready);
   }, [ui]);
 
-  const Screen = TABS.find(t => t[0] === tab)[2];
+  const Screen = TABS[tab][1], setup = !s.ready || s.look, busy = sheets.length > 0;
+  const toaster = toast && html`<${Toast} key=${toast.key} toast=${toast} onDone=${() => setToast(null)}/>`;
   return html`<${UI.Provider} value=${ui}>
     <${Defs}/>
     <div class="cap"/>
-    <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${sheets.length > 0}>
-      ${isDemo() ? html`<p class="demo">Preview with sample data. Nothing you tap here is saved.</p>` : inSafari && html`<p class="demo">Not installed yet: tap Share, then Add to Home Screen. Log everything in that app, because Safari keeps its own separate copy.</p>`}
-      <${Screen}/></main>
-    <div class="dock">
-      ${toast && html`<${Toast} key=${toast.key} toast=${toast} onDone=${() => setToast(null)}/>`}
-      <${RestBar}/>
-      <nav aria-label="Main">${TABS.map(([id, name]) => html`<button key=${id} aria-current=${tab === id ? 'page' : null} onClick=${() => ui.go(id)}><${Icon} name=${id}/><span>${name}</span>${id === 'train' && s.draft && html`<i class="live" aria-label="in progress"/>`}</button>`)}</nav>
-    </div>
+    ${setup ? html`<div class="full" inert=${busy}><${Banner}/><${Setup}/></div><div class="dock">${!busy && toaster}</div>` : html`
+    <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${busy}><${Banner}/><${Screen}/></main>
+    <div class="dock">${!busy && toaster}<${RestBar}/>
+      <nav aria-label=${t`Main menu`}>${Object.entries(TABS).map(([id, [name]]) => html`<button key=${id} aria-current=${tab === id ? 'page' : null} onClick=${() => ui.go(id)}><${Icon} name=${id}/><span>${name()}</span>${id === 'train' && s.draft && html`<i class="live" aria-label=${t`In progress`}/>`}</button>`)}</nav>
+    </div>`}
     ${sheets.map(x => html`<${SHEETS[x.name]} key=${x.key} ...${x.props} onClose=${() => setSheets(l => l.filter(y => y.key !== x.key))}/>`)}
+    ${busy && toaster && html`<div class="over">${toaster}</div>`}
   <//>`;
 }
 
@@ -87,8 +104,9 @@ const start = async () => {
   const ask = new URLSearchParams(location.search);
   const demo = framed || ask.has('demo') ? (await import('./demo.js')).demo(ask.get('demo')) : null;
   await load({ demo });
+  const hello = demo ? null : await comeBack().catch(() => 'failed');
   const app = document.getElementById('app');
-  render(html`<${App}/>`, app);
+  render(html`<${App} hello=${hello}/>`, app);
   followKeyboard(app);
   if (!demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 };
