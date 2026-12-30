@@ -27,14 +27,14 @@ export const GEAR = {
   barbell: 'Barbell', ezbar: 'Curl bar', rack: 'Rack or squat stand', smith: 'Smith machine',
   bench: 'Flat bench', incline: 'Adjustable bench', pullup: 'Pull-up bar', dipbars: 'Dip bars', pushboard: 'Push-up board',
   dumbbells: 'Dumbbells', cable: 'Cable machine', bands: 'Bands',
-  legpress: 'Leg press', legext: 'Leg extension', legcurl: 'Leg curl', chestm: 'Chest press machine', calfm: 'Calf machine', hyper: 'Back extension bench',
+  legpress: 'Leg press', legext: 'Leg extension', legcurl: 'Leg curl', chestm: 'Chest press machine', abductor: 'Hip abduction machine', calfm: 'Calf machine', hyper: 'Back extension bench',
   treadmill: 'Treadmill', bike: 'Exercise bike', rower: 'Rowing machine',
 };
 export const GEAR_GROUPS = [
   ['Bars and benches', ['barbell', 'ezbar', 'rack', 'bench', 'incline', 'smith']],
   ['Dumbbells and bands', ['dumbbells', 'bands']],
   ['Body weight', ['pullup', 'dipbars', 'pushboard']],
-  ['Machines', ['cable', 'legpress', 'legext', 'legcurl', 'chestm', 'calfm', 'hyper']],
+  ['Machines', ['cable', 'legpress', 'legext', 'legcurl', 'abductor', 'chestm', 'calfm', 'hyper']],
   ['Cardio', ['treadmill', 'bike', 'rower']],
 ];
 

@@ -1,7 +1,7 @@
 // Your profile: everything the setup asked, daily targets, the app's own settings, other profiles and backups.
 import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { GEAR } from './gear.js';
-import { GOALS, LEVELS, foodFor } from './coach.js';
+import { GOALS, FOCUS, LEVELS, focusOf, foodFor } from './coach.js';
 import { stockKg } from './loads.js';
 import { monday, addDays, clock } from './logic.js';
 import { LANGS, language, t, tr, fmt, kg, unit, low, dateText, dayShort } from './i18n.js';
@@ -34,14 +34,14 @@ export function ProfileSheet({ onClose }) {
   return html`<${Sheet} title=${profileName()} tall onClose=${onClose} lead=${html`<span class="avatar big"><${Avatar}/></span>`}>
     <div class="group">
       <${Go} label=${t`About you`} value=${body} onClick=${() => ui.stack('edit', { part: 'you' })}/>
-      <${Go} label=${t`Your goal`} value=${tr(GOALS[p.goal])} onClick=${() => ui.stack('edit', { part: 'goal' })}/>
+      <${Go} label=${t`Your goal`} value=${tr(GOALS[p.goal]) + (focusOf(p) === 'even' ? '' : `, ${low(tr(FOCUS[p.focus]))}`)} onClick=${() => ui.stack('edit', { part: 'goal' })}/>
       <${Go} label=${t`Experience and lifts`} value=${tr(LEVELS[p.level])} onClick=${() => ui.stack('edit', { part: 'level' })}/>
       <${Go} label=${t`Training days`} value=${`${p.days.map(i => dayShort(addDays('2027-01-04', i))).join(', ')}. ${t`${p.minutes} minutes`}`} onClick=${() => ui.stack('edit', { part: 'week' })}/>
       <${Go} label=${t`Equipment`} value=${tools.length ? tools.join(', ') : t`No equipment`} onClick=${() => ui.stack('edit', { part: 'gear' })}/>
       ${hasWeights(gear) && html`<${Go} label=${t`Your weights`} value=${stockKg(gear.plates) ? t`${stockKg(gear.plates)} kg of plates` : t`Plates, bars and dumbbells`} onClick=${() => ui.stack('edit', { part: 'weights' })}/>`}</div>
 
     <h3>${t`Plan`}</h3>
-    <div class="group"><${Go} label=${t`Change the plan`} value=${t`Swap, add or remove exercises.`} onClick=${() => ui.stack('plan')}/>
+    <div class="group"><${Go} label=${t`Change the plan`} value=${t`Swap exercises, see your sets for every muscle, and why.`} onClick=${() => ui.stack('plan')}/>
       <label class="row" for="start-date"><span class="grow">${t`Week 1 starts on Monday`}</span><select id="start-date" value=${settings.startDate} onChange=${e => set(x => { x.startDate = e.target.value; })}>${starts.map(d => html`<option key=${d} value=${d}>${dateText(d)}</option>`)}</select></label></div>
 
     <h3>${t`Daily targets`}</h3>

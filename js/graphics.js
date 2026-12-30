@@ -6,7 +6,7 @@ import { diffDays, addDays } from './logic.js';
 import { t, tr, fmt, dateShort, unit as withUnit } from './i18n.js';
 import { useStore } from './store.js';
 import { ICONS } from './icons.js';
-import { FRONT, BACK } from './body.js';
+import { FRONT, BACK, FRONT_F, BACK_F } from './body.js';
 
 // Equipment, rendered from 3D models (tools/pictures).
 export const GearArt = ({ name }) => html`<img class="gear" src=${`img/gear/${name}.webp`} alt="" width="120" height="100" loading="lazy" decoding="async"/>`;
@@ -27,9 +27,10 @@ const Side = ({ parts, works, box }) => html`<svg viewBox=${box} aria-hidden="tr
   ${Object.entries(parts).map(([m, d]) => html`<path key=${m} class=${m === 'hair' ? 'hair' : ''} d=${d}/>`)}
   ${Object.entries(works).filter(([m, v]) => parts[m] && v > 0).map(([m, v]) => html`<path key=${`on${m}`} class="on" style=${{ opacity: 0.28 + 0.72 * Math.min(1, v) }} d=${parts[m]}/>`)}
 </svg>`;
-export function BodyMap({ works, label, crop, side = 'both' }) {
-  const box = crop ? '110 90 504 1010' : '24 80 676 1290';
-  return html`<div class="body-map" role="img" aria-label=${label}>${side !== 'back' && html`<${Side} parts=${FRONT} works=${works} box=${box}/>`}${side !== 'front' && html`<${Side} parts=${BACK} works=${works} box=${box}/>`}</div>`;
+// sex: only where the person is not the saved one yet, during the setup.
+export function BodyMap({ works, label, crop, sex }) {
+  const box = crop ? '110 90 504 1010' : '24 80 676 1290', { profile } = useStore(), [front, back] = (sex ?? profile.sex) === 'f' ? [FRONT_F, BACK_F] : [FRONT, BACK];
+  return html`<div class="body-map" role="img" aria-label=${label}><${Side} parts=${front} works=${works} box=${box}/><${Side} parts=${back} works=${works} box=${box}/></div>`;
 }
 
 /* ---------- exercise figures ---------- */
@@ -39,9 +40,8 @@ let ART = {};
 export const loadArt = () => import('./art.js').then(m => { ART = m.ART; });
 
 const nameOf = id => EX[id].art ?? id;
-export const hasArt = id => !!ART[nameOf(id)] || !Object.keys(ART).length;
 // The frame that says most about an exercise in a small picture. Most show the end position.
-const KEY_FRAME = { push: 0, dead: 0, plank: 0, closepush: 0, pushfeet: 0, bridge: 1, dbrdl: 1 };
+const KEY_FRAME = { push: 0, dead: 0, sumodead: 0, pullthrough: 0, plank: 0, closepush: 0, pushfeet: 0 };
 // Barbell drawings wear the colour of the biggest plate on your bar. disc: its weight, when the screen knows it.
 function Frame({ f, disc }) {
   const { gear } = useStore();
@@ -50,14 +50,14 @@ function Frame({ f, disc }) {
 
 export function Thumb({ id, disc }) {
   const a = ART[nameOf(id)], key = KEY_FRAME[nameOf(id)] ?? 1;
-  return html`<span class="thumb" aria-hidden="true">${a && html`<svg viewBox=${a.vb}><${Frame} f=${a.f[EX[id].flip ? 1 - key : key] ?? a.f[0]} disc=${disc}/></svg>`}${!hasArt(id) && html`<${BodyMap} crop works=${EX[id].works} label=""/>`}</span>`;
+  return html`<span class="thumb" aria-hidden="true">${a && html`<svg viewBox=${a.vb}><${Frame} f=${a.f[EX[id].flip ? 1 - key : key] ?? a.f[0]} disc=${disc}/></svg>`}</span>`;
 }
 // Swaps between the start and end position. With reduced motion both stand side by side.
 export function Figure({ id, disc }) {
   const a = ART[nameOf(id)];
-  if (!a) return hasArt(id) ? html`<div class="figure"/>` : null;
+  if (!a) return html`<div class="figure"/>`;
   const frames = EX[id].flip ? [...a.f].reverse() : a.f;
-  return html`<div class=${`figure${frames.length > 1 ? ' moves' : ''}`} role="img" aria-label=${t`${tr(EX[id].name)}: start and end position`}>
+  return html`<div class=${`figure${frames.length > 1 ? ' moves' : ''}`} role="img" aria-label=${frames.length > 1 ? t`${tr(EX[id].name)}: start and end position` : tr(EX[id].name)}>
     ${frames.map((f, i) => html`<svg key=${i} viewBox=${a.vb} class=${`f${i}`}><${Frame} f=${f} disc=${disc}/></svg>`)}</div>`;
 }
 

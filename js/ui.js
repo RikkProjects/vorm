@@ -8,7 +8,8 @@ export const UI = createContext(null);
 export const useUI = () => useContext(UI);
 
 // A sheet is as tall as what is in it. tall: a page of its own. steady: keeps its height while a list in it changes.
-export function Sheet({ title, tall, steady, onClose, children, foot, lead }) {
+// read: nothing inside to tap, so the text itself can be reached and scrolled with a keyboard.
+export function Sheet({ title, tall, steady, read, onClose, children, foot, lead }) {
   const box = useRef(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -21,7 +22,7 @@ export function Sheet({ title, tall, steady, onClose, children, foot, lead }) {
   return html`<div class="veil" onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${`sheet${tall ? ' tall' : ''}${steady ? ' steady' : ''}`} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${box}>
       <header role="none">${lead}<h2>${title}</h2><button class="icon-btn solid" aria-label=${t`Close`} onClick=${onClose}><${Icon} name="close"/></button></header>
-      <div class="sheet-body">${children}</div>
+      <div class="sheet-body" tabindex=${read ? 0 : null}>${children}</div>
       ${foot && html`<footer>${foot}</footer>`}
     </section>
   </div>`;

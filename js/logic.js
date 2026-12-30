@@ -42,13 +42,13 @@ export function dayItems(s, day, week, short = false) {
   if (D?.type !== 'lift') return [];
   return (short ? D.items.slice(0, 2) : D.items).map(i => {
     const test = week?.inBlock === TEST_WEEK && s.plan.test?.id === i.id && !i.role;
-    return test ? { ...i, sets: 1, test: true, kg: testKg(s) } : { ...i, sets: setsToday(i, week, short) };
+    return test ? { ...i, sets: 1, test: true, kg: testKg(s, week) } : { ...i, sets: setsToday(i, week, short) };
   });
 }
-// First the weight from your profile, later 90% of your best.
-function testKg(s) {
-  const { id, kg, block = 1 } = s.plan.test, now = weekOf(s.settings.startDate, s.plan.test.date ?? s.settings.startDate)?.block ?? 1;
-  return now <= block ? kg : Math.max(kg, Math.max(...maxHistory(s.sessions, id).slice(-6).map(x => x.v)) * 0.9);
+// The first time it is the weight from your profile, twelve weeks later 90% of your best lately.
+function testKg(s, week) {
+  const { id, kg } = s.plan.test, best = Math.max(0, ...maxHistory(s.sessions, id).slice(-6).map(x => x.v));
+  return week.block < 2 ? kg : Math.max(kg, best * 0.9);
 }
 
 /* ---------- the next-weight rule ----------

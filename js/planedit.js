@@ -1,13 +1,14 @@
 // Changing the plan by hand: swap, add, move or remove exercises, and set your own sets and reps.
 import { html, useState } from '../vendor/preact-htm.js';
 import { EX, PATTERNS } from './exercises.js';
-import { itemFor, swaps, makePlan, broken, workoutName, cardioName, minutesFor } from './coach.js';
+import { itemFor, swaps, broken, workoutName, cardioName, minutesFor } from './coach.js';
 import { owns, canDo } from './gear.js';
 import { addDays, eachText } from './logic.js';
 import { t, tr, fmt, dayName, unit } from './i18n.js';
 import { useStore, change } from './store.js';
 import { useUI, Sheet, Choice, Stepper } from './ui.js';
 import { Icon, Thumb } from './graphics.js';
+import { PlanPanel } from './planinfo.js';
 
 const DATE = i => addDays('2027-01-04', i);
 export const repsText = i => (EX[i.id].kind === 'time' ? t`${i.sets} sets of ${i.lo} to ${i.hi} seconds` : t`${i.sets} sets of ${i.lo} to ${i.hi} reps`) + (EX[i.id].each ? ` ${eachText(i.id)}` : '');
@@ -15,17 +16,16 @@ const edit = (day, fn) => change(s => fn(s.plan.week[day].items, s));
 
 export function PlanSheet({ onClose }) {
   const ui = useUI(), s = useStore(), { plan } = s, lost = broken(s);
-  const again = () => { const old = structuredClone(plan); change(x => { x.plan = makePlan(x); }); ui.toast(t`Plan built again`, () => change(x => { x.plan = old; })); };
   return html`<${Sheet} title=${t`Your plan`} tall onClose=${onClose}>
     ${lost.length > 0 && html`<p class="note error">${t`You no longer have the equipment for: ${lost.map(id => tr(EX[id].name)).join(', ')}. Tap one to swap it.`}</p>`}
+    <${PlanPanel}/>
+    <div class="group"><button class="row slim" onClick=${() => ui.stack('replan', { why: 'browse' })}><${Icon} name="swap"/><span class="grow">${t`Another split or other exercises`}</span><${Icon} name="right"/></button></div>
     ${plan.week.map((d, i) => d.type === 'lift' && html`<div key=${i}><h3>${dayName(DATE(i))}<span>${workoutName(d.name)}, ${t`about ${minutesFor(d.items, s.settings)} min`}</span></h3>
       <ul class="plan">${d.items.map((it, n) => html`<li key=${it.id}><button class=${lost.includes(it.id) ? 'lost' : ''} onClick=${() => ui.stack('slot', { day: i, n })}><${Thumb} id=${it.id}/><span class="grow"><b>${tr(EX[it.id].name)}</b><small>${repsText(it)}</small></span><${Icon} name="right"/></button></li>`)}
         <li><button class="add-row" disabled=${d.items.length > 9} onClick=${() => ui.stack('library', { without: d.items.map(x => x.id), onPick: id => edit(i, (list, st) => { list.push(itemFor(id, st)); }) })}><${Icon} name="plus"/><span class="grow">${t`Add an exercise`}</span></button></li></ul></div>`)}
     <h3>${t`Cardio`}</h3>
     <${Choice} label=${t`Cardio`} value=${plan.cardio} options=${['walk', 'bike', 'row'].map(k => [k, cardioName(k)])} onPick=${k => change(x => { x.plan.cardio = k; })}/>
     <div class="group cardio-days">${plan.week.map((d, i) => d.type !== 'lift' && html`<label class="row slim switch" key=${i} for=${`cardio-${i}`}><span class="grow">${dayName(DATE(i))}</span><input type="checkbox" id=${`cardio-${i}`} checked=${d.type === 'walk'} onChange=${e => change(x => { x.plan.week[i] = { type: e.target.checked ? 'walk' : 'rest' }; })}/></label>`)}</div>
-    <h3>${t`Start over`}</h3>
-    <div class="group"><button class="row slim" onClick=${again}><${Icon} name="restore"/><span class="grow">${t`Build the plan again from your profile`}</span></button></div>
   <//>`;
 }
 

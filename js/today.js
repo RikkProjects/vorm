@@ -1,14 +1,14 @@
 // The first screen: what to do today, what you have eaten, and your body numbers.
 import { html } from '../vendor/preact-htm.js';
 import { EX } from './exercises.js';
-import { workoutName, cardioName, minutesFor } from './coach.js';
+import { COACH, workoutName, cardioName, minutesFor } from './coach.js';
 import { usesBar, sideText } from './loads.js';
 import { recordsIn } from './strength.js';
 import { WEEKS, weekOf, walkMinutes, dayIndex, monday, addDays, diffDays, readyDay, targetsFor, sum, average7, countSets, volume, muscleSets, planText } from './logic.js';
 import { t, tr, fmt, kg as kgText, unit, parse, dayName, dayLetter, dateText } from './i18n.js';
 import { useStore, dayOf, editDay, change, bodyWeight } from './store.js';
 import { useUI, Meter } from './ui.js';
-import { Icon, BodyMap, Figure, Ring, Thumb, hasArt } from './graphics.js';
+import { Icon, BodyMap, Figure, Ring, Thumb } from './graphics.js';
 import { LoadedBar } from './bar.js';
 import { startLifting, startCardio, logCardio, barOf, perText, paceText, RecordRows } from './train.js';
 import { pasteHealth } from './health.js';
@@ -45,7 +45,7 @@ export function Today() {
     const items = readyDay(s, di, week, date), first = items.find(i => usesBar(i.id)) ?? items[0], { kg } = first.plan[0], list = barOf(first.id, first.plan, s.gear)?.at(kg), name = tr(EX[first.id].name);
     hero = html`<section class="panel hero"><h2>${workoutName(D.name)}</h2><p>${week.easy ? t`Easy week: same weights, fewer sets, more food.` : t`${items.length} exercises, about ${minutesFor(D.items, settings)} min`}</p>
       ${list ? html`<div class="hero-bar"><${LoadedBar} list=${list} kind=${EX[first.id].kind} label=${`${name}, ${kgText(kg)}. ${sideText(list)}`}/></div><p class="hero-load"><b>${name} ${kgText(kg)}</b><span>${sideText(list)}</span></p>`
-        : html`<div class="hero-fig">${hasArt(first.id) ? html`<${Figure} id=${first.id}/>` : html`<${BodyMap} crop works=${EX[first.id].works} label=${name}/>`}</div><p class="hero-load"><b>${name}</b><span>${perText(first.id, first.plan)}</span></p>`}
+        : html`<div class="hero-fig"><${Figure} id=${first.id}/></div><p class="hero-load"><b>${name}</b><span>${perText(first.id, first.plan)}</span></p>`}
       <button class="btn" onClick=${() => go(di)}>${t`Start workout`}</button>
       <ul class="then">${items.filter(i => i !== first).map(i => html`<li key=${i.id}><span>${tr(EX[i.id].name)}</span><span class="num">${planText(i.id, i.plan)}</span></li>`)}</ul></section>`;
   } else if (D.type === 'walk') {
@@ -73,6 +73,8 @@ export function Today() {
     ${hero}
     ${missed.length > 0 && !lifted && !s.draft && !lift && html`<div class="group"><button class="row" onClick=${() => go(missed.at(-1))}>
       <${Thumb} id=${plan.week[missed.at(-1)].items[0].id}/><span class="grow"><b>${t`Still open from ${dayName(dates[missed.at(-1)])}`}</b><small>${t`${workoutName(plan.week[missed.at(-1)].name)}. Do it today and carry on.`}</small></span><${Icon} name="right"/></button></div>`}
+    ${!s.draft && plan.v !== COACH ? html`<div class="group"><button class="row" onClick=${() => ui.open('replan', { why: 'news' })}><${Icon} name="muscle"/><span class="grow"><b>${t`There is a new plan for you`}</b><small>${t`Built on the latest research, for your body and your goal. Have a look, you decide.`}</small></span><${Icon} name="right"/></button></div>`
+      : !s.draft && week && week.block > (plan.block ?? 1) && html`<div class="group"><button class="row" onClick=${() => ui.open('replan', { why: 'block' })}><${Icon} name="swap"/><span class="grow"><b>${t`Twelve weeks done`}</b><small>${t`A good time for new small exercises. The big lifts stay.`}</small></span><${Icon} name="right"/></button></div>`}
     ${di === 6 && week && html`<div class="group"><button class="row" onClick=${() => ui.go('progress')}><${Icon} name="checkin"/><span class="grow"><b>${t`Weekly check-in`}</b><small>${t`See if your food target still fits. It takes a minute.`}</small></span><${Icon} name="right"/></button></div>`}
     ${unfinished && html`<div class="group"><button class="row" onClick=${() => ui.open('edit', { part: 'you' })}><${Icon} name="person"/><span class="grow"><b>${t`Finish your profile`}</b><small>${t`Your age, height and weight set your calories and weights.`}</small></span><${Icon} name="right"/></button></div>`}
 
@@ -85,7 +87,7 @@ export function Today() {
 
     <h2 class="section">${t`Your body`}</h2>
     <div class="body-tiles">
-      <button class="tile" aria-label=${day.weight ? t`Weight ${day.weight} kg, change` : t`Weigh in`} onClick=${ask.weight}><small><${Icon} name="weight"/>${t`Weight`}</small><b class="num">${day.weight ? html`${fmt(day.weight, 1)}<i>${tr('kg')}</i>` : t`Weigh in`}</b><small>${avg ? t`7-day average ${fmt(avg, 1)}` : t`Before breakfast`}</small></button>
+      <button class="tile" aria-label=${day.weight ? t`Weight ${day.weight} kg, change` : t`Weigh in`} onClick=${ask.weight}><small><${Icon} name="weight"/>${t`Weight`}</small><b class=${day.weight ? 'num' : 'word'}>${day.weight ? html`${fmt(day.weight, 1)}<i>${tr('kg')}</i>` : t`Weigh in`}</b><small>${avg ? t`7-day average ${fmt(avg, 1)}` : t`Before breakfast`}</small></button>
       <div class="tile steps"><button aria-label=${t`${steps} steps, change`} onClick=${ask.steps}><small><${Icon} name="walk"/>${t`Steps`}</small><b class="num">${fmt(steps)}</b><span class="track"><i style=${{ width: `${Math.min(100, steps / target.steps * 100)}%` }}/></span></button>
         <button class="chip" onClick=${() => (settings.health ? pasteHealth(ui) : setSteps(steps + 1000))}>${settings.health ? html`<${Icon} name="paste"/>${t`Paste`}` : `+${fmt(1000)}`}</button></div>
       ${(waistDue || day.waist) && html`<button class="tile wide" onClick=${ask.waist}><small><${Icon} name="waist"/>${t`Waist`}</small><b class="num">${day.waist ? html`${fmt(day.waist, 1)}<i>${tr('cm')}</i>` : t`Measure`}</b><small>${day.waist ? t`Measured today` : lastWaist ? t`Last time ${fmt(s.days[lastWaist].waist, 1)} cm, ${dateText(lastWaist)}` : t`Once a week, at the navel`}</small></button>`}

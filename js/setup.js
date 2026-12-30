@@ -2,15 +2,16 @@
 import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { EX } from './exercises.js';
 import { GEAR, GEAR_GROUPS, PRESETS, PLATES, COLOURS, DIALS, colourOf, range } from './gear.js';
-import { GOALS, LEVELS, ACTIVITY, LENGTHS, makePlan, foodFor, workoutName, cardioName, minutesFor, canLose, lowestGoal } from './coach.js';
+import { GOALS, FOCUS, LEVELS, ACTIVITY, LENGTHS, COACH, makePlan, nextMix, focusOf, restFor, exercisesIn, foodFor, workoutName, cardioName, minutesFor, canLose, lowestGoal } from './coach.js';
 import { stockKg, loadsFor, pairsOf } from './loads.js';
 import { startOf, oneRepMax } from './strength.js';
-import { addDays, monday, dayIndex } from './logic.js';
+import { addDays, monday, dayIndex, weekOf } from './logic.js';
 import { LANGS, language, setLanguage, t, tr, fmt, kg as kgText, unit, dayName, dayLetter, dateText } from './i18n.js';
 import { useStore, change, readBackup, replaceAll, firstMonday, bodyWeight, today, profiles, removeProfile } from './store.js';
 import { useUI, Sheet, Choice, Cards, Switch, Stepper } from './ui.js';
 import { Icon, GearArt, Thumb } from './graphics.js';
 import { LoadedBar, PlateFace } from './bar.js';
+import { PlanChoices } from './planinfo.js';
 
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays('2027-01-04', i));      // any Monday to Sunday, for day names
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -22,7 +23,9 @@ const Row = ({ label, value, hint, onClick }) => html`<button class="row" onClic
 
 export function GoalPage({ d, set }) {
   const say = { lose: t`Eat a little less, lift heavy, walk more.`, build: t`More sets, and a little more food.`, strong: t`Heavy sets with long rests.`, fit: t`A bit of everything, nothing extreme.` };
-  return html`<${Cards} label=${t`Goal`} value=${d.profile.goal} options=${Object.keys(GOALS).map(g => [g, tr(GOALS[g]), say[g]])} onPick=${g => set(x => { x.profile.goal = g; })}/>`;
+  const more = { even: t`Every muscle gets its share. For women that includes a little more glute and leg work, for men a little more chest and arms.`, glutes: t`Hip thrusts, lunges and leg curls on top of squats and deadlifts.`, upper: t`More pressing and pulling. Your legs still work twice a week.`, arms: t`More curls, triceps work and raises, after the big lifts.` };
+  return html`<${Cards} label=${t`Goal`} value=${d.profile.goal} options=${Object.keys(GOALS).map(g => [g, tr(GOALS[g]), say[g]])} onPick=${g => set(x => { x.profile.goal = g; })}/>
+    <div class="stacked"><p>${t`What do you want to train most?`}</p><${Choice} wrap label=${t`What do you want to train most?`} value=${focusOf(d.profile)} options=${Object.keys(FOCUS).map(k => [k, tr(FOCUS[k])])} onPick=${k => set(x => { x.profile.focus = k; })}/><p class="note">${more[focusOf(d.profile)]}</p></div>`;
 }
 
 export function YouPage({ d, set }) {
@@ -30,7 +33,7 @@ export function YouPage({ d, set }) {
   const low = p.height ? lowestGoal(p.height) : 40;
   return html`
     <div class="group"><label class="row slim" for="name"><span class="grow">${t`Name`}</span><input id="name" class="plain" type="text" maxlength="24" autocomplete="off" placeholder=${t`Optional`} value=${p.name} onInput=${e => set(x => { x.profile.name = e.target.value; })}/></label></div>
-    <div class="stacked"><p>${t`Sex`}</p><${Choice} label=${t`Sex`} value=${p.sex} options=${[['m', t`Male`], ['f', t`Female`]]} onPick=${v => set(x => { x.profile.sex = v; })}/><p class="note">${t`Used for the calorie formula and your first weights.`}</p></div>
+    <div class="stacked"><p>${t`Sex`}</p><${Choice} label=${t`Sex`} value=${p.sex} options=${[['m', t`Male`], ['f', t`Female`]]} onPick=${v => set(x => { x.profile.sex = v; })}/><p class="note">${t`Used for the calorie formula, your first weights, how long you rest and the mix of exercises.`}</p></div>
     <div class="group">
       <${Row} label=${t`Age`} value=${p.age && fmt(p.age)} onClick=${() => ask('age', t`Your age`, 'years', 18, 100, t`Vorm is made for adults.`, true)}/>
       <${Row} label=${t`Height`} value=${p.height && unit(p.height, 'cm')} onClick=${() => ask('height', t`Your height`, 'cm', 120, 230)}/>
@@ -64,8 +67,8 @@ export function WeekPage({ d, set }) {
   const { days, minutes } = d.profile;
   const flip = i => set(x => { const l = x.profile.days; x.profile.days = l.includes(i) ? l.filter(y => y !== i) : [...l, i].sort((a, b) => a - b); });
   return html`<div class="stacked"><p>${t`Lifting days`}</p><div class="days" role="group" aria-label=${t`Lifting days`}>${WEEK.map((date, i) => html`<button key=${i} aria-pressed=${days.includes(i)} aria-label=${dayName(date)} onClick=${() => flip(i)}>${dayLetter(date)}</button>`)}</div>
-      <p class=${`note${days.length < 2 || days.length > 6 ? ' error' : ''}`}>${days.length < 2 ? t`Choose at least two days.` : days.length > 6 ? t`Keep at least one day free.` : t`${days.length} days a week. Leave a day between them where you can.`}</p></div>
-    <div class="stacked"><p>${t`Minutes for one workout`}</p><${Choice} label=${t`Minutes for one workout`} value=${minutes} options=${Object.keys(LENGTHS).map(Number).map(m => [m, fmt(m)])} onPick=${v => set(x => { x.profile.minutes = v; })}/><p class="note">${t`${minutes} minutes is about ${LENGTHS[minutes]} exercises.`}</p></div>`;
+      <p class=${`note${days.length < 2 || days.length > 6 ? ' error' : ''}`}>${days.length < 2 ? t`Choose at least two days.` : days.length > 6 ? t`Keep at least one day free.` : d.profile.level === 0 && days.length > 4 ? t`In your first months three or four days are plenty.` : t`${days.length} days a week. Leave a day between them where you can.`}</p></div>
+    <div class="stacked"><p>${t`Minutes for one workout`}</p><${Choice} label=${t`Minutes for one workout`} value=${minutes} options=${Object.keys(LENGTHS).map(Number).map(m => [m, fmt(m)])} onPick=${v => set(x => { x.profile.minutes = v; })}/><p class="note">${t`${minutes} minutes is about ${exercisesIn(d.profile)} exercises.`}</p></div>`;
 }
 
 export function GearPage({ d, set }) {
@@ -79,7 +82,7 @@ export function GearPage({ d, set }) {
 
 /* ---------- the weights themselves ---------- */
 
-export const hasWeights = gear => ['barbell', 'ezbar', 'smith', 'dumbbells', 'cable', 'legext', 'legcurl', 'chestm'].some(k => gear.have.includes(k));
+export const hasWeights = gear => ['barbell', 'ezbar', 'smith', 'dumbbells', 'cable', 'legext', 'legcurl', 'abductor', 'chestm'].some(k => gear.have.includes(k));
 const NAMES = Object.keys(COLOURS);
 
 export function WeightsPage({ d, set }) {
@@ -103,17 +106,18 @@ export function WeightsPage({ d, set }) {
       <p class="note">${t`These are the weights the app will use. Tap one to take it out.`}</p>
       <div class="dial edit">${gear.db.list.map(w => html`<button key=${w} disabled=${gear.db.list.length < 2} aria-label=${t`Take out ${w} kg`} onClick=${() => set(x => { x.gear.db.list = x.gear.db.list.filter(y => y !== w); })}>${fmt(w)}<${Icon} name="close"/></button>`)}
         <button class="add" onClick=${() => ui.stack('number', { title: t`Add a weight`, value: null, unit: tr('kg'), min: 0.5, max: 100, onSave: n => set(x => { x.gear.db.list = [...new Set([...x.gear.db.list, n])].sort((a, b) => a - b); }) })}><${Icon} name="plus"/>${t`Add`}</button></div>`}
-    ${['cable', 'legext', 'legcurl', 'chestm'].some(has) && html`<h3>${t`Machines`}</h3><p class="note">${t`The pin in the weight stack.`}</p>
+    ${['cable', 'legext', 'legcurl', 'abductor', 'chestm'].some(has) && html`<h3>${t`Machines`}</h3><p class="note">${t`The pin in the weight stack.`}</p>
       <div class="group">${[['from', t`Lightest`, 1, 50], ['to', t`Heaviest`, 20, 300], ['step', t`Step`, 1, 25]].map(([k, name, min, max]) => html`<${Row} key=${k} label=${name} value=${kgText(gear.stack[k])} onClick=${() => ask(name, gear.stack[k], min, max, '', n => set(x => { x.gear.stack[k] = n; }))}/>`)}</div>`}`;
 }
 
 /* ---------- the result ---------- */
 
-export function Preview({ s, food }) {
-  const { plan } = s, days = plan.week.map((x, i) => [i, x]).filter(([, x]) => x.type !== 'rest');
-  return html`<div class="tiles four"><div><small>${t`Calories`}</small><b>${fmt(food.kcal)}</b></div><div><small>${t`Protein`}</small><b>${unit(food.p, 'g')}</b></div><div><small>${t`Carbs##short`}</small><b>${unit(food.c, 'g')}</b></div><div><small>${t`Fat`}</small><b>${unit(food.f, 'g')}</b></div></div>
-    <p class="note">${food.kcal < food.burn - 49 ? t`You burn about ${food.burn} kcal a day. This is a little less, so you lose fat without losing strength.` : food.kcal > food.burn + 49 ? t`You burn about ${food.burn} kcal a day. This is a little more, so there is something to build with.` : t`That is about what you burn in a day.`}</p>
-    ${days.map(([i, x]) => html`<section class="day-card" key=${i}><h3>${dayName(WEEK[i])}<span>${x.type === 'lift' ? workoutName(x.name) : cardioName(plan.cardio)}</span></h3>
+export function Preview({ s, food, children }) {
+  const { plan } = s, rest = restFor(s.profile), days = plan.week.map((x, i) => [i, x]).filter(([, x]) => x.type !== 'rest');
+  return html`${food && html`<div class="tiles four"><div><small>${t`Calories`}</small><b>${fmt(food.kcal)}</b></div><div><small>${t`Protein`}</small><b>${unit(food.p, 'g')}</b></div><div><small>${t`Carbs##short`}</small><b>${unit(food.c, 'g')}</b></div><div><small>${t`Fat`}</small><b>${unit(food.f, 'g')}</b></div></div>
+    <p class="note">${food.kcal < food.burn - 49 ? t`You burn about ${food.burn} kcal a day. This is a little less, so you lose fat without losing strength.` : food.kcal > food.burn + 49 ? t`You burn about ${food.burn} kcal a day. This is a little more, so there is something to build with.` : t`That is about what you burn in a day.`}</p>`}
+    ${children}
+    ${days.map(([i, x]) => html`<section class="day-card" key=${i}><h3>${dayName(WEEK[i])}<span>${x.type === 'lift' ? `${workoutName(x.name)}, ${t`about ${minutesFor(x.items, rest)} min`}` : cardioName(plan.cardio)}</span></h3>
       ${x.type === 'lift' && html`<ul class="mini-plan">${x.items.map(it => { const from = startOf(it, s); return html`<li key=${it.id}><${Thumb} id=${it.id}/><span class="grow">${tr(EX[it.id].name)}</span><span class="num soft">${from.kg ? `${it.sets} × ${kgText(from.kg)}` : t`${it.sets} sets`}</span></li>`; })}</ul>`}</section>`)}`;
 }
 
@@ -141,7 +145,7 @@ export function Setup() {
     try { replaceAll(await readBackup(f)); ui.toast(t`Backup restored`); } catch { ui.toast(t`That file isn't a Vorm backup`); }
   };
   const finish = () => {
-    change(x => { x.profile = d.profile; x.gear = d.gear; x.plan = makePlan(full); Object.assign(x.settings, { targets: foodFor(d.profile, x.plan), startDate: from, startWeight: x.settings.startWeight ?? d.profile.weight }); x.ready = true; delete x.look; });
+    change(x => { x.profile = d.profile; x.gear = d.gear; x.plan = makePlan(full); Object.assign(x.settings, restFor(d.profile), { targets: foodFor(d.profile, x.plan), startDate: from, startWeight: x.settings.startWeight ?? d.profile.weight }); x.ready = true; delete x.look; });
     ui.go('today');
   };
 
@@ -159,9 +163,9 @@ export function Setup() {
   const [id, title, Page, ok] = pages[at - 1], done = id === 'plan', plan = done ? makePlan(full) : null;
   return html`<main class="setup">
     <header class="setup-head"><button class="icon-btn" aria-label=${t`Go back`} onClick=${() => go(at - 1)}><${Icon} name="left"/></button><div class="steps-bar" role="progressbar" aria-label=${t`Setup`} aria-valuenow=${at} aria-valuemin="1" aria-valuemax=${pages.length}>${pages.map((_, i) => html`<i key=${i} class=${i < at ? 'on' : ''}/>`)}</div></header>
-    <div class="setup-body" ref=${box}><h1>${title}</h1>
-      ${done ? html`<${Preview} s=${{ ...full, plan }} food=${foodFor(d.profile, plan)}/><div class="stacked"><p>${t`When do you start?`}</p><${Choice} label=${t`When do you start?`} value=${from} options=${[...new Set([mon, from, next])].sort().map(x => [x, x === mon ? t`This week` : dateText(x)])} onPick=${setStart}/></div>
-          <p class="fine">${t`Talk to a doctor first if you are pregnant, have a heart condition, or have been told not to exercise. Stop if something hurts.`}</p>`
+    <div class="setup-body" ref=${box}><h1 class="sr">Vorm</h1><h2>${title}</h2>
+      ${done ? html`<${Preview} s=${{ ...full, plan }} food=${foodFor(d.profile, plan)}><${PlanChoices} s=${{ ...full, plan }} set=${fn => set(x => fn(x.profile))}/><//><div class="stacked"><p>${t`When do you start?`}</p><${Choice} label=${t`When do you start?`} value=${from} options=${[...new Set([mon, from, next])].sort().map(x => [x, x === mon ? t`This week` : dateText(x)])} onPick=${setStart}/></div>
+          <p class="fine">${t`Talk to a doctor first if you are pregnant or had a baby recently, have a heart condition, or have been told not to exercise. Stop if something hurts.`}</p>`
         : html`<${Page} d=${d} set=${set}/>`}</div>
     <footer class="setup-foot"><button class="btn" disabled=${!ok(d)} onClick=${done ? finish : () => go(at + 1)}>${done ? t`Start this plan` : t`Continue`}</button></footer></main>`;
 }
@@ -189,15 +193,28 @@ export function EditSheet({ part, before, onClose }) {
   return html`<${Sheet} title=${title()} tall onClose=${onClose} foot=${html`<button class="btn" disabled=${!ok(d) || (!before && same(d, first))} onClick=${save}>${t`Save`}</button>`}><div class="page-in"><${Page} d=${d} set=${set}/></div><//>`;
 }
 
-// Shows what new answers would do to the plan, and lets the person decide.
-export function ReplanSheet({ plan = true, onClose }) {
-  const ui = useUI(), s = useStore(), next = plan ? makePlan(s) : s.plan, food = foodFor({ ...s.profile, weight: bodyWeight(s) }, next), now = s.settings.targets;
+// Rests somebody chose for themselves stay. The usual ones follow the plan.
+const usual = [[150, 75], [120, 60], [180, 90]], asUsual = x => usual.some(([a, b]) => x.restMain === a && x.restOther === b);
+
+// Shows another plan and lets the person decide. why: 'answers' after a change in the profile, 'browse' from Your plan,
+// 'news' when the app has learned to build better plans, 'block' after twelve weeks.
+export function ReplanSheet({ plan = true, why = 'answers', onClose }) {
+  const ui = useUI(), s = useStore(), block = weekOf(s.settings.startDate, ui.date)?.block ?? 1;
+  const [p, setP] = useState(() => ({ ...s.profile, ...(why === 'block' ? { mix: nextMix(s) ?? s.profile.mix } : {}) })), full = { ...s, profile: p };
+  const next = plan ? makePlan(full) : s.plan, food = foodFor({ ...p, weight: bodyWeight(s) }, next), now = s.settings.targets;
   const apply = () => {
-    const old = structuredClone({ plan: s.plan, targets: s.settings.targets });
-    change(x => { x.plan = next; x.settings.targets = food; });
-    onClose(); ui.toast(t`Plan updated`, () => change(x => { x.plan = old.plan; x.settings.targets = old.targets; }));
+    const old = structuredClone({ plan: s.plan, profile: s.profile, settings: s.settings });
+    change(x => {
+      if (plan) { x.profile = p; x.plan = { ...next, block }; if (asUsual(x.settings)) Object.assign(x.settings, restFor(p)); }
+      // Only what a new answer changes. Food targets set by hand or by the check-in stay when just the exercises are new.
+      if (why === 'answers') x.settings.targets = food;
+    });
+    onClose(); ui.toast(t`Plan updated`, () => change(x => { x.plan = old.plan; x.profile = old.profile; x.settings.targets = old.settings.targets; x.settings.restMain = old.settings.restMain; x.settings.restOther = old.settings.restOther; }));
   };
-  return html`<${Sheet} title=${plan ? t`Update your plan?` : t`Update your food targets?`} tall=${plan} onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${onClose}>${t`Keep it as it is`}</button><button class="btn" onClick=${apply}>${t`Update`}</button></div>`}>
-    ${plan ? html`<p class="note">${t`This is what fits your answers now. Your history and records stay.`}</p><${Preview} s=${{ ...s, plan: next }} food=${food}/>`
+  const keep = () => { if (why === 'news' || why === 'block') change(x => { x.plan.v = COACH; x.plan.block = block; }); onClose(); };
+  const title = { answers: plan ? t`Update your plan?` : t`Update your food targets?`, browse: t`Another plan`, news: t`Your new plan`, block: t`Your next twelve weeks` }[why];
+  const note = { answers: t`This is what fits your answers now. Your history and records stay.`, browse: t`Try another split or other exercises. Nothing changes until you tap Update, and your history and records stay.`, news: t`Vorm now builds plans on the latest research, for your body and your goal. This is yours. Your history and records stay.`, block: t`The big lifts stay, so you go on from your best sets. Some of the small exercises are new.` }[why];
+  return html`<${Sheet} title=${title} tall=${plan} onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${keep}>${t`Keep it as it is`}</button><button class="btn" onClick=${apply}>${t`Update`}</button></div>`}>
+    ${plan ? html`<p class="note">${note}</p><${Preview} s=${{ ...full, plan: next }} food=${why === 'answers' ? food : null}><${PlanChoices} s=${{ ...full, plan: next }} set=${fn => setP(old => { const x = structuredClone(old); fn(x); return x; })}/><//>`
       : html`<p>${t`With your new numbers the daily target would be ${food.kcal} kcal and ${food.p} g protein. Now it is ${now.kcal} kcal and ${now.p} g.`}</p>`}<//>`;
 }

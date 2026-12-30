@@ -105,8 +105,11 @@ function Exercise({ item, index, s }) {
   };
   const swap = () => ui.open('swap', { id: item.id, without: d.items.map(i => i.id), onPick: id => swapLift(ui, index, id), onRemove: drop });
 
+  // Past sixty the way up is where you train the power for stairs, and for catching yourself.
+  const quick = s.profile.age >= 60 && ['squat', 'lunge', 'thrust'].includes(L.p);
   return html`<li class="ex open" id=${`ex-${index}`}>
     <div class="ex-head"><button class="ex-title" onClick=${() => ui.open('lift', { id: item.id })}><${Thumb} id=${item.id} disc=${bar?.at(item.sets[0].kg)[0]}/><span class="grow"><b>${name}</b><small>${perText(item.id, item.sets)}</small></span><${Icon} name="info"/></button></div>
+    ${quick && html`<p class="why">${t`Up as fast as you can with control, down slowly.`}</p>`}
     ${settings.notes[item.id] && html`<button class="pin" onClick=${() => ui.open('note', { id: item.id })}><${Icon} name="note"/><span>${settings.notes[item.id]}</span></button>`}
     ${bar && html`<div class="rack"><${LoadedBar} list=${plates} kind=${EX[item.id].kind} label=${`${kgText(load)}. ${sideText(plates)}`}/>
       <p class="rack-text"><span><b>${fmt(load)}</b> ${tr('kg')}</span><small>${sideText(plates)}${move && html`<br/><em>${move}</em>`}</small></p></div>`}
@@ -187,7 +190,7 @@ export function FinishSheet({ onClose }) {
   if (!n) return html`<${Sheet} title=${t`Nothing logged yet`} onClose=${onClose}><p>${t`Tap the check mark after each set. If you started this by mistake, throw it away.`}</p><div class="pair"><button class="btn quiet" onClick=${leave}>${t`Throw away`}</button><button class="btn" onClick=${onClose}>${t`Keep going`}</button></div><//>`;
   const save = () => { change(x => { x.sessions.push(session); x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout saved`); };
   const works = muscleSets([session]), most = Math.max(...Object.values(works), 1);
-  return html`<${Sheet} title=${n < planned ? t`Finish early?` : t`Workout done`} tall onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${leave}>${t`Throw away`}</button><button class="btn" onClick=${save}>${t`Save workout`}</button></div>`}>
+  return html`<${Sheet} title=${n < planned ? t`Finish early?` : t`Workout done`} tall read onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${leave}>${t`Throw away`}</button><button class="btn" onClick=${save}>${t`Save workout`}</button></div>`}>
     <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(session.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${n < planned ? t`${n} of ${planned}` : fmt(n)}</b></div>${moved > 0 && html`<div><small>${t`Total moved`}</small><b>${kgText(moved)}</b></div>`}</div>
     ${records.length > 0 && html`<h3>${t`New records`}</h3><${RecordRows} records=${records}/>`}
     <h3>${t`Next time`}</h3>

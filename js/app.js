@@ -9,6 +9,7 @@ import { Today } from './today.js';
 import { Train, FinishSheet, RestBar } from './train.js';
 import { LoadSheet, DialSheet, LiftSheet, NoteSheet } from './lift.js';
 import { PlanSheet, SlotSheet, SwapSheet, LibrarySheet } from './planedit.js';
+import { SetsSheet, WhySheet } from './planinfo.js';
 import { Food, AddFoodSheet, AmountSheet, NewFoodSheet, QuickAddSheet, ScanSheet } from './food.js';
 import { Progress, HistorySheet, WeighinsSheet, TextSheet } from './progress.js';
 import { ProfileSheet } from './profile.js';
@@ -19,7 +20,7 @@ const TABS = { today: [() => t`Today`, Today], train: [() => t`Workout`, Train],
 const SHEETS = {
   number: NumberSheet, text: TextSheet,
   finish: FinishSheet, load: LoadSheet, dial: DialSheet, lift: LiftSheet, note: NoteSheet,
-  plan: PlanSheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet,
+  plan: PlanSheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet, sets: SetsSheet, why: WhySheet,
   addFood: AddFoodSheet, amount: AmountSheet, newFood: NewFoodSheet, quickAdd: QuickAddSheet, scan: ScanSheet,
   history: HistorySheet, weighins: WeighinsSheet,
   profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, music: MusicSheet, musicCode: MusicCodeSheet,

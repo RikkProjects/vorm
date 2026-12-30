@@ -7,6 +7,7 @@ import ru from '../js/lang/ru.js';
 import { setLanguage, t, tr, fmt, unit, dayName, dateText, low } from '../js/i18n.js';
 import { tidy, blank, readBackup } from '../js/store.js';
 import { broken } from '../js/coach.js';
+import { EX } from '../js/exercises.js';
 import { stockKg } from '../js/loads.js';
 import { readHealth } from '../js/health.js';
 import { ready, readyDay, weekOf, summaryText } from '../js/logic.js';
@@ -34,6 +35,16 @@ test('numbers and words agree', async () => {
   assert.deepEqual([1, 2, 10].map(n => t`${n} reps`), ['1\u00a0kordus', '2\u00a0kordust', '10\u00a0kordust']); assert.equal(dayName(START), 'Esmaspäev'); assert.equal(tr('Deadlift'), 'Jõutõmme');
   await setLanguage('en');
   assert.equal(t`${1} reps`, '1 rep'.replace(' ', '\u00a0')); assert.equal(fmt(12345.5), '12,345.5'); assert.equal(tr('Name##food'), 'Name');
+});
+
+test('every exercise has a drawing and muscles that are on both figures', async () => {
+  const { ART } = await import('../js/art.js'), B = await import('../js/body.js'), used = new Set();
+  for (const [id, L] of Object.entries(EX)) {
+    const a = ART[L.art ?? id]; used.add(L.art ?? id);
+    assert.ok(a?.f.length >= 1 && a.f.every(f => f[0] && f[1]), `${id}: no drawing`);
+    for (const m of Object.keys(L.works)) { assert.ok(B.FRONT[m] || B.BACK[m], `${id}: ${m}`); assert.ok(B.FRONT_F[m] || B.BACK_F[m], `${id}: ${m}`); }
+  }
+  assert.deepEqual(Object.keys(ART).filter(k => !used.has(k)), []);
 });
 
 test('the offline copy has every file, and nothing that is gone', () => {
