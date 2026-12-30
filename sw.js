@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it opens without internet.
 // Changed any file? Raise VERSION, or phones keep the old copy.
-const VERSION = 9;
+const VERSION = 10;
 const CACHE = `vorm-${VERSION}`;
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',

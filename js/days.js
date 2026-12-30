@@ -48,7 +48,7 @@ function Changed({ was, next, settings }) {
     if (!d) return html`<section class="day-card calm" key=${at}><h3>${dayName(DATE(at))}<span>${now.type === 'walk' ? cardioName(next.plan.cardio, now.hard) : t`Rest day`}</span></h3><small>${t`Before: ${low(workoutName(was.week[at].name))}`}</small></section>`;
     const head = html`<h3>${dayName(DATE(at))}<span>${workoutName(now.name)}, ${t`about ${minutesFor(d.items, settings)} min`}</span></h3>`, from = d.from == null ? html`<small>${t`A new workout`}</small>` : d.from !== at && html`<small>${t`Before: ${dayIn(DATE(d.from))}`}</small>`;
     return calm(d) ? html`<section class="day-card calm" key=${at}>${head}${from || html`<small>${t`Stays the same`}</small>`}</section>` : html`<section class="day-card" key=${at}>${head}${from}
-      <ul class="mini-plan">${d.items.map(i => html`<li key=${i.id}><${Thumb} id=${i.id}/><span class="grow">${tr(EX[i.id].name)}${i.new && d.from != null && html` <em class="tag">${t`New here`}</em>`}</span><span class="num soft">${i.had && i.had !== i.sets ? html`<s>${i.had}</s> ` : ''}${t`${i.sets} sets`}</span></li>`)}</ul>
+      <ul class="mini-plan">${d.items.map(i => html`<li key=${i.id}><${Thumb} id=${i.id}/><span class="grow">${tr(EX[i.id].name)}${i.new && d.from != null && html` <em class="tag">${t`New here`}</em>`}</span><span class="num soft">${i.had && i.had !== i.sets ? t`${i.sets} sets, was ${i.had}` : t`${i.sets} sets`}</span></li>`)}</ul>
       ${d.gone.length > 0 && html`<p class="note out">${t`Taken out: ${list(d.gone)}`}</p>`}</section>`;
   };
   return html`<h3>${t`Your new week`}</h3>${[...new Set([...goes, ...days.map(d => d.at)])].sort((a, b) => a - b).map(card)}

@@ -70,6 +70,8 @@ test('on time, too long, and too quick', () => {
   assert.equal(slow.verdict, 'long'); assert.equal(slow.kept, 3); assert.equal(slow.slow[0].id, 'bench'); assert.deepEqual(slow.slow[0].sets.map(x => [x.set, x.first]), [[2, false]]); assert.ok(Math.abs(slow.slow[0].over - 180) < 20); assert.equal(slow.slow[1].sets[0].first, true);
   assert.ok(Math.abs(slow.lifts.find(l => l.id === 'bench').took - (520 + 370 + 188) / 60) < 0.01);
   const quick = paceOf(did(on.map(([id, secs, r]) => [id, secs * 0.6, r]), 14)); assert.equal(quick.verdict, 'quick'); assert.ok(quick.cut >= 2);
+  // The average rests, next to the ones that were set. Setting up for a new exercise doesn't count as a rest.
+  assert.equal(good.heavy.due, 150); assert.equal(good.other.due, 75); assert.ok(Math.abs(good.heavy.got - 153) < 8 && Math.abs(good.other.got - 76) < 8, JSON.stringify([good.heavy, good.other])); assert.ok(slow.heavy.got > good.heavy.got + 80); assert.equal(slow.other.got, good.other.got);
   // Nothing to say: older workouts, and sets that were all ticked off at the end.
   assert.equal(paceOf({ ...did(on, 24), rests: undefined }), null); assert.equal(paceOf(did(on.map(([id, , r]) => [id, 3, r]), 40)), null); assert.equal(paceOf(did(on.slice(0, 2), 12)), null);
 });

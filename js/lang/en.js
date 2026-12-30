@@ -4,6 +4,7 @@ export const EN = {
   '{0} pairs left': '{0|pair|pairs} left',
   '{0} exercises, about {1} min': '{0|exercise|exercises}, about {1} min',
   '{0} sets': '{0|set|sets}',
+  '{0} sets, was {1}': '{0|set|sets}, was {1}',
   '{0} of {1} sets': '{0} of {1|set|sets}',
   '{0} sets of {1} to {2} reps': '{0|set|sets} of {1} to {2} reps',
   '{0} sets of {1} to {2} seconds': '{0|set|sets} of {1} to {2} seconds',
