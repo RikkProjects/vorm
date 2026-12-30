@@ -90,6 +90,13 @@ export function ladder(kgs, bar, plates, warm = false) {
   return { at, heat };
 }
 
+// The plates an exercise takes off the pile, both sides together: [[15, 4], [5, 2]], heaviest first. sides: what is on one side, for every set.
+export function pile(sides) {
+  const most = {};
+  for (const side of sides) for (const p of new Set(side)) most[p] = Math.max(most[p] ?? 0, 2 * side.filter(x => x === p).length);
+  return Object.entries(most).map(([kg, n]) => [Number(kg), n]).sort((a, b) => b[0] - a[0]);
+}
+
 export const sideText = list => (list.length ? t`${list.map(p => fmt(p)).join(' + ')} on each side` : t`Empty bar`);
 
 const count = list => [...new Set(list)].map(p => { const n = list.filter(x => x === p).length; return n > 1 ? `${n} × ${fmt(p)}` : fmt(p); }).join(' + ');

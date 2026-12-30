@@ -11,6 +11,8 @@ import { useUI, Meter } from './ui.js';
 import { Icon, BodyMap, Figure, Ring, Thumb } from './graphics.js';
 import { LoadedBar } from './bar.js';
 import { startLifting, startCardio, logCardio, barOf, perText, paceText, roundsText, RecordRows } from './train.js';
+import { paceOf } from './pace.js';
+import { paceTitle } from './summary.js';
 import { pasteHealth } from './health.js';
 import { AskFood } from './food.js';
 import { Avatar } from './profile.js';
@@ -40,10 +42,11 @@ export function Today() {
       <div class="hero-bar"><${LoadedBar} list=${[20, 15, 10, 5]} label=${t`A loaded bar`}/></div>
       <button class="btn quiet" onClick=${() => { const old = settings.startDate; change(x => { x.settings.startDate = mon; }); ui.toast(t`Your plan starts this week`, () => change(x => { x.settings.startDate = old; })); }}>${t`Start this week instead`}</button></section>`;
   } else if (lifted) {
-    const records = recordsIn(lifted, s.sessions.filter(x => x.date < date)), works = muscleSets([lifted]), most = Math.max(...Object.values(works), 1), moved = Math.round(volume(lifted));
-    hero = html`<section class="panel hero"><div class="session-head"><div class="grow"><p class="ok-text"><${Icon} name="check"/>${t`Workout done`}</p><h2>${workoutName(lifted.name)}</h2></div><${BodyMap} crop works=${Object.fromEntries(Object.entries(works).map(([m, v]) => [m, v / most]))} label=${t`Muscles trained in this workout`}/></div>
+    const records = recordsIn(lifted, s.sessions.filter(x => x.date < date)), works = muscleSets([lifted]), most = Math.max(...Object.values(works), 1), moved = Math.round(volume(lifted)), pace = paceOf(lifted);
+    hero = html`<section class="panel hero"><div class="session-head"><div class="grow"><p class="ok-text"><${Icon} name="check"/>${t`Workout done`}</p><h2>${workoutName(lifted.name)}</h2>${pace && html`<p>${paceTitle(pace)}</p>`}</div><${BodyMap} crop works=${Object.fromEntries(Object.entries(works).map(([m, v]) => [m, v / most]))} label=${t`Muscles trained in this workout`}/></div>
       <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(lifted.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${countSets(lifted)}</b></div>${moved > 0 && html`<div><small>${t`Total lifted`}</small><b>${kgText(moved)}</b></div>`}</div>
-      ${records.length > 0 && html`<${RecordRows} records=${records.slice(0, 4)}/>`}</section>`;
+      ${records.length > 0 && html`<${RecordRows} records=${records.slice(0, 4)}/>`}
+      <button class="btn quiet" onClick=${() => ui.open('summary', { id: lifted.id })}>${t`How it went`}</button></section>`;
   } else if (lift) {
     const items = readyDay(s, di, week, date), first = items.find(i => usesBar(i.id)) ?? items[0], { kg } = first.plan[0], list = barOf(first.id, first.plan, s.gear)?.at(kg), name = tr(EX[first.id].name);
     hero = html`<section class="panel hero"><h2>${workoutName(D.name)}</h2><p>${week.easy ? t`Easy week: same weights, fewer sets, more food.` : t`${items.length} exercises, about ${minutesFor(D.items, settings)} min`}</p>

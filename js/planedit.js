@@ -4,7 +4,7 @@ import { EX, PATTERNS } from './exercises.js';
 import { itemFor, swaps, broken, workoutName, cardioName, minutesFor } from './coach.js';
 import { owns, canDo } from './gear.js';
 import { addDays, eachText } from './logic.js';
-import { t, tr, fmt, dayName, unit } from './i18n.js';
+import { t, tr, fmt, dayName, dayShort, unit } from './i18n.js';
 import { useStore, change } from './store.js';
 import { useUI, Sheet, Choice, Stepper } from './ui.js';
 import { Icon, Thumb } from './graphics.js';
@@ -19,8 +19,9 @@ export function PlanSheet({ onClose }) {
   return html`<${Sheet} title=${t`Your plan`} tall onClose=${onClose}>
     ${lost.length > 0 && html`<p class="note error">${t`You no longer have the equipment for: ${lost.map(id => tr(EX[id].name)).join(', ')}. Tap one to swap it.`}</p>`}
     <${PlanPanel}/>
-    <div class="group"><button class="row slim" onClick=${() => ui.stack('replan', { why: 'browse' })}><${Icon} name="swap"/><span class="grow">${t`Try another plan`}</span><${Icon} name="right"/></button></div>
-    ${plan.week.map((d, i) => d.type === 'lift' && html`<div key=${i}><h3>${dayName(DATE(i))}<span>${workoutName(d.name)}, ${t`about ${minutesFor(d.items, s.settings)} min`}</span></h3>
+    <div class="group"><button class="row" onClick=${() => ui.stack('days')}><${Icon} name="calendar"/><span class="grow"><b>${t`Change your training days`}</b><small>${plan.week.flatMap((d, i) => (d.type === 'lift' ? [dayShort(DATE(i))] : [])).join(', ')}. ${t`${s.profile.minutes} minutes`}</small></span><${Icon} name="right"/></button>
+      <button class="row slim" onClick=${() => ui.stack('replan', { why: 'browse' })}><${Icon} name="swap"/><span class="grow">${t`Try another plan`}</span><${Icon} name="right"/></button></div>
+    ${plan.week.map((d, i) => d.type === 'lift' && html`<div key=${i}><div class="day-head"><h3>${dayName(DATE(i))}<span>${workoutName(d.name)}, ${t`about ${minutesFor(d.items, s.settings)} min`}</span></h3><button class="icon-btn" aria-label=${t`${dayName(DATE(i))}: move or remove`} onClick=${() => ui.stack('day', { day: i })}><${Icon} name="more"/></button></div>
       <ul class="plan">${d.items.map((it, n) => html`<li key=${it.id}><button class=${lost.includes(it.id) ? 'lost' : ''} onClick=${() => ui.stack('slot', { day: i, n })}><${Thumb} id=${it.id}/><span class="grow"><b>${tr(EX[it.id].name)}</b><small>${repsText(it)}</small></span><${Icon} name="right"/></button></li>`)}
         <li><button class="add-row" disabled=${d.items.length > 9} onClick=${() => ui.stack('library', { without: d.items.map(x => x.id), onPick: id => edit(i, (list, st) => { list.push(itemFor(id, st)); }) })}><${Icon} name="plus"/><span class="grow">${t`Add an exercise`}</span></button></li></ul></div>`)}
     <h3>${t`Cardio`}</h3>

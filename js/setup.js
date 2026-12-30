@@ -1,18 +1,19 @@
 // The setup: a few questions that turn into a plan. The same pages open one at a time from the profile later.
 import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { EX } from './exercises.js';
-import { GEAR, GEAR_GROUPS, PRESETS, PLATES, COLOURS, DIALS, colourOf, range } from './gear.js';
-import { GOALS, LEVELS, ACTIVITY, LENGTHS, COACH, makePlan, nextMix, restFor, exercisesIn, foodFor, workoutName, cardioName, minutesFor, canLose, lowestGoal } from './coach.js';
+import { GEAR, GEAR_GROUPS, PRESETS, PLATES, DIALS, colourOf, range } from './gear.js';
+import { GOALS, LEVELS, ACTIVITY, COACH, makePlan, nextMix, restFor, foodFor, workoutName, cardioName, minutesFor, canLose, lowestGoal } from './coach.js';
 import { WISHES, WISH_GROUPS, MOST_WISHES, wishesOf } from './wishes.js';
 import { stockKg, loadsFor, pairsOf } from './loads.js';
 import { startOf, oneRepMax } from './strength.js';
 import { addDays, monday, dayIndex, weekOf } from './logic.js';
-import { LANGS, language, setLanguage, t, tr, fmt, kg as kgText, unit, dayName, dayLetter, dateText } from './i18n.js';
+import { LANGS, language, setLanguage, t, tr, fmt, kg as kgText, unit, dayName, dateText } from './i18n.js';
 import { useStore, change, readBackup, replaceAll, firstMonday, bodyWeight, today, profiles, removeProfile } from './store.js';
 import { useUI, Sheet, Choice, Cards, Switch, Stepper } from './ui.js';
 import { Icon, GearArt, Thumb } from './graphics.js';
 import { LoadedBar, PlateFace } from './bar.js';
 import { PlanChoices } from './planinfo.js';
+import { WhenPage } from './days.js';
 import { missing } from './why.js';
 
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays('2027-01-04', i));      // any Monday to Sunday, for day names
@@ -89,13 +90,7 @@ export function KnownSheet({ id, value, onSave, onClose }) {
   <//>`;
 }
 
-export function WeekPage({ d, set }) {
-  const { days, minutes } = d.profile;
-  const flip = i => set(x => { const l = x.profile.days; x.profile.days = l.includes(i) ? l.filter(y => y !== i) : [...l, i].sort((a, b) => a - b); });
-  return html`<div class="stacked"><p>${t`Strength training days`}</p><div class="days" role="group" aria-label=${t`Strength training days`}>${WEEK.map((date, i) => html`<button key=${i} aria-pressed=${days.includes(i)} aria-label=${dayName(date)} onClick=${() => flip(i)}>${dayLetter(date)}</button>`)}</div>
-      <p class=${`note${days.length < 2 || days.length > 6 ? ' error' : ''}`}>${days.length < 2 ? t`Choose at least two days.` : days.length > 6 ? t`Keep at least one day free.` : d.profile.level === 0 && days.length > 4 ? t`In your first months, three or four days are enough.` : d.profile.goal === 'stamina' && days.length > 4 ? t`Your goal needs cardio as well. Four days or fewer leave room for it.` : t`${days.length} days a week. Leave a rest day between them when you can.`}</p></div>
-    <div class="stacked"><p>${t`Minutes per workout`}</p><${Choice} label=${t`Minutes per workout`} value=${minutes} options=${Object.keys(LENGTHS).map(Number).map(m => [m, fmt(m)])} onPick=${v => set(x => { x.profile.minutes = v; })}/><p class="note">${t`In ${minutes} minutes you can do about ${exercisesIn(d.profile)} exercises.`}</p></div>`;
-}
+export const WeekPage = ({ d, set }) => html`<${WhenPage} profile=${d.profile} onDays=${v => set(x => { x.profile.days = v; })} onMinutes=${v => set(x => { x.profile.minutes = v; })}/>`;
 
 export function GearPage({ d, set }) {
   const { have } = d.gear, flip = k => set(x => { const l = x.gear.have; x.gear.have = l.includes(k) ? l.filter(y => y !== k) : [...l, k]; });
@@ -109,7 +104,6 @@ export function GearPage({ d, set }) {
 /* ---------- the weights themselves ---------- */
 
 export const hasWeights = gear => ['barbell', 'ezbar', 'smith', 'dumbbells', 'cable', 'legext', 'legcurl', 'abductor', 'chestm'].some(k => gear.have.includes(k));
-const NAMES = Object.keys(COLOURS);
 
 export function WeightsPage({ d, set }) {
   const ui = useUI(), { gear } = d, has = k => gear.have.includes(k), bars = has('barbell') || has('ezbar') || has('smith');
@@ -117,7 +111,7 @@ export function WeightsPage({ d, set }) {
   const plan = { gear, profile: d.profile, sessions: [] }, step = Math.min(...pairsOf(gear.plates).map(([k]) => 2 * k)), top = bars && pairsOf(gear.plates).length ? loadsFor(has('barbell') ? 'squat' : has('ezbar') ? 'curl' : 'smsquat', gear).at(-1) : 0;
   return html`
     ${bars && html`<h3>${t`Plates`}</h3><p class="note">${t`How many plates of each weight do you have in total? Tap a plate to change its colour.`}</p>
-      <div class="group stock">${PLATES.map(k => html`<div class="row" key=${k}><button class="face-btn" aria-label=${t`Colour of the ${k} kg plate`} onClick=${() => set(x => { const now = colourOf(k, x.gear); x.gear.colours = { ...x.gear.colours, [k]: NAMES[(NAMES.indexOf(now) + 1) % NAMES.length] }; })}><${PlateFace} kg=${k} colour=${colourOf(k, gear)}/></button><span class="grow"><b>${kgText(k)}</b></span><${Stepper} label=${t`${k} kg plates`} value=${gear.plates[k]} step=${2} max=${20} onChange=${n => set(x => { x.gear.plates[k] = n; })}/></div>`)}
+      <div class="group stock">${PLATES.map(k => html`<div class="row" key=${k}><button class="face-btn" aria-label=${t`Colour of the ${k} kg plate`} onClick=${() => ui.stack('colours', { kg: k, gear, onChange: c => set(x => { x.gear.colours = c; }) })}><${PlateFace} kg=${k} colour=${colourOf(k, gear)} gear=${gear}/></button><span class="grow"><b>${kgText(k)}</b></span><${Stepper} label=${t`${k} kg plates`} value=${gear.plates[k]} step=${2} max=${20} onChange=${n => set(x => { x.gear.plates[k] = n; })}/></div>`)}
         <div class="row slim"><span class="grow">${t`Total`}</span><b class="num">${kgText(stockKg(gear.plates))}</b></div></div>
       ${top > 0 && html`<p class="note">${t`The most you can lift with these is ${top} kg, bar included. The smallest step is ${step} kg.`}</p>`}
       <${Switch} id="bumper" label=${t`Bumper plates`} note=${t`From 5 kg up they all have the same diameter. Heavier ones are just thicker.`} checked=${gear.bumper} onChange=${v => set(x => { x.gear.bumper = v; x.gear.colours = {}; })}/>
@@ -200,7 +194,7 @@ export function Setup() {
 
 /* ---------- changing one answer later ---------- */
 
-const PART = { goal: [() => t`Your goal`, GoalPage, goalReady], wish: [() => t`Focus`, WishPage], you: [() => t`About you`, YouPage, youReady], level: [() => t`Experience and strength`, LevelPage], week: [() => t`Training days`, WeekPage, x => x.profile.days.length > 1 && x.profile.days.length < 7], gear: [() => t`Equipment`, GearPage], weights: [() => t`Your weights`, WeightsPage] };
+const PART = { goal: [() => t`Your goal`, GoalPage, goalReady], wish: [() => t`Focus`, WishPage], you: [() => t`About you`, YouPage, youReady], level: [() => t`Experience and strength`, LevelPage], gear: [() => t`Equipment`, GearPage], weights: [() => t`Your weights`, WeightsPage] };
 
 // before: the profile and gear from before an earlier step, when one edit leads to the next.
 export function EditSheet({ part, before, onClose }) {

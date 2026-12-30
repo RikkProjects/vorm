@@ -8,15 +8,13 @@ const BUMPER = { 25: [45, 9], 20: [45, 7.5], 15: [45, 6], 10: [45, 4.1], 5: [45,
 const IRON = { 25: [45, 5.2], 20: [45, 4.2], 15: [40, 3.8], 10: [33, 3.4], 5: [26, 2.8], 2.5: [21, 2.4], 1.25: [17, 1.9], 1: [16, 1.8], 0.5: [13.5, 1.6] };
 export const plateSize = (kg, gear) => (gear.bumper === false ? IRON : BUMPER)[kg];
 
+// mid: the plate. ink: the number on it.
 export const COLOURS = {
-  red: { light: '#f0736a', mid: '#c5281d', dark: '#560d08', ink: '#fff' },
-  blue: { light: '#4478da', mid: '#1b479f', dark: '#0d2352', ink: '#fff' },
-  yellow: { light: '#ffe27a', mid: '#f1bd13', dark: '#8f6900', ink: '#141200' },
-  green: { light: '#56c481', mid: '#1c8a48', dark: '#0a4422', ink: '#fff' },
-  grey: { light: '#bcc2ca', mid: '#858c96', dark: '#43484f', ink: '#fff' },
-  white: { light: '#ffffff', mid: '#dfe2e6', dark: '#8d939c', ink: '#141200' },
-  black: { light: '#6b717b', mid: '#343940', dark: '#14161a', ink: '#fff' },
+  red: { mid: '#c5281d', ink: '#fff' }, orange: { mid: '#e06a12', ink: '#fff' }, yellow: { mid: '#f1bd13', ink: '#141200' }, green: { mid: '#1c8a48', ink: '#fff' }, teal: { mid: '#12908f', ink: '#fff' }, sky: { mid: '#3f8edb', ink: '#fff' },
+  blue: { mid: '#1b479f', ink: '#fff' }, purple: { mid: '#6b3bb0', ink: '#fff' }, pink: { mid: '#d94f8c', ink: '#fff' }, white: { mid: '#dfe2e6', ink: '#141200' }, grey: { mid: '#858c96', ink: '#fff' }, black: { mid: '#343940', ink: '#fff' },
 };
+// In the order they are shown.
+export const COLOUR_NAMES = { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Turquoise', sky: 'Light blue', blue: 'Blue', purple: 'Purple', pink: 'Pink', white: 'White', grey: 'Grey', black: 'Black' };
 const USUAL = { 25: 'red', 20: 'blue', 15: 'yellow', 10: 'green', 5: 'grey', 2.5: 'black', 1.25: 'grey', 1: 'green', 0.5: 'white' };
 export const colourOf = (kg, gear) => gear?.colours?.[kg] ?? (gear?.bumper === false ? 'black' : USUAL[kg]);
 

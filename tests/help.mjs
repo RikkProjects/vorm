@@ -45,7 +45,7 @@ export async function appTexts() {
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.js') && !['art.js', 'body.js', 'icons.js', 'i18n.js'].includes(f)) add(textsIn(fs.readFileSync(new URL(f, dir), 'utf8')));
   const { EX, PATTERNS, MUSCLES } = await import('../js/exercises.js'), G = await import('../js/gear.js'), C = await import('../js/coach.js'), F = await import('../js/foods.js'), S = await import('../js/slots.js'), W = await import('../js/wishes.js');
   for (const L of Object.values(EX)) add([L.name, L.short, L.harder, ...L.how]);
-  add([...Object.values(PATTERNS), ...Object.values(MUSCLES), ...Object.values(G.GEAR), ...G.GEAR_GROUPS.map(g => g[0]), ...Object.values(G.PRESETS).map(p => p.name)]);
+  add([...Object.values(PATTERNS), ...Object.values(MUSCLES), ...Object.values(G.GEAR), ...Object.values(G.COLOUR_NAMES), ...G.GEAR_GROUPS.map(g => g[0]), ...Object.values(G.PRESETS).map(p => p.name)]);
   add([...Object.values(C.GOALS), ...C.LEVELS, ...C.ACTIVITY, ...Object.values(C.NAMES), ...Object.values(W.WISHES), ...W.WISH_GROUPS.map(([x]) => x), ...Object.values(S.SPLITS), ...Object.values(F.GROUPS), ...Object.values(F.IDEAS).flat().map(x => x.name)]);
   add(['years', 'Quick entry']);                              // these two reach tr() through a variable
   return all;

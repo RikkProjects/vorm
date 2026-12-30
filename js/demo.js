@@ -1,7 +1,8 @@
 // Sample data for the preview (open the app with ?demo). It never touches saved data, and the person in it is invented.
 import { EX } from './exercises.js';
 import { noGear, DIALS } from './gear.js';
-import { makePlan, foodFor } from './coach.js';
+import { makePlan, foodFor, restFor } from './coach.js';
+import { setSecs } from './pace.js';
 import { FOODS, IDEAS, scaled } from './foods.js';
 import { MEALS, addDays, diffDays, ymd, weekOf, cardioOf, readyDay, portionOf } from './logic.js';
 
@@ -29,12 +30,19 @@ function make() {
     if (D.type === 'walk') s.sessions.push({ id: `w${i}`, type: 'walk', kind: s.plan.cardio, date, start: i, mins: cardioOf(s, week).mins });
     if (D.type === 'lift') {
       // Follows the plan, sometimes a rep better, sometimes a rep short.
+      const { restMain, restOther } = restFor(s.profile); let at = 0;
       const lifts = Object.fromEntries(readyDay(s, di, week, date).map((it, k) => {
         const strong = ['squat', 'dead', 'rdl'].includes(it.id) && week.n < 3, timed = EX[it.id].kind === 'time';
-        const sets = it.plan.map((x, n) => ({ kg: x.kg, r: timed ? x.r : Math.max(it.lo, Math.min((x.goal ?? 20) + 1, x.r + (strong ? 1 : [1, 0, 1, 0, -1][(k + n + week.n) % 5]))) }));
+        const sets = it.plan.map((x, n) => {
+          const r = timed ? x.r : Math.max(it.lo, Math.min((x.goal ?? 20) + 1, x.r + (strong ? 1 : [1, 0, 1, 0, -1][(k + n + week.n) % 5]))), main = EX[it.id].main;
+          // Most sets start on time. In every workout something gets in the way once or twice.
+          const hold = (k * 3 + n + di + week.n * 2) % 11 === 4 ? 70 + ((k + n + di) % 3) * 35 : 0;
+          at += (n ? (main ? restMain : restOther) : (main ? 170 : 80) + (k ? restOther : 240)) + setSecs(it.id, r) + Math.round(wobble(i + k * 4 + n) * 18) + hold;
+          return { kg: x.kg, r, at, aim: x.r };
+        });
         return [it.id, { sets, left: timed ? null : strong ? 4 : [2, 1, 1][(k + week.n) % 3], range: [it.lo, it.hi], ...(it.role ? { role: it.role } : {}) }];
       }));
-      s.sessions.push({ id: `s${i}`, type: 'lift', day: di, name: D.name, date, week: week.n, easy: week.easy, short: false, start: i, mins: [57, 0, 61, 0, 64][di] ?? 60, lifts });
+      s.sessions.push({ id: `s${i}`, type: 'lift', day: di, name: D.name, date, week: week.n, easy: week.easy, short: false, start: i, mins: Math.round((at + 60) / 60), rests: [restMain, restOther], lifts });
     }
   }
   return s;

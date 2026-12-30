@@ -3,9 +3,9 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { EX, MUSCLES } from './exercises.js';
 import { GEAR, owns, canDo } from './gear.js';
 import { itemFor } from './coach.js';
-import { loadsFor, barWeight, usesBar, platesFor, sideText, pairsOf, stepUp, stepDown, fit } from './loads.js';
+import { loadsFor, barWeight, usesBar, platesFor, sideText, pairsOf, pile, stepUp, stepDown, fit } from './loads.js';
 import { bestReps, maxHistory } from './strength.js';
-import { goalReps, nextSets, setsText } from './logic.js';
+import { goalReps, nextSets, ready, setsText, weekOf } from './logic.js';
 import { t, tr, fmt, kg as kgText, unit, dateText, dateShort, dayShort, and, low } from './i18n.js';
 import { useStore, change } from './store.js';
 import { useUI, Sheet, Switch, Choice } from './ui.js';
@@ -62,13 +62,28 @@ function missing(id, gear) {
   return ways[0].map(x => (x === 'db1' ? t`a dumbbell` : x === 'db2' ? t`two dumbbells` : low(tr(GEAR[x]))));
 }
 
+// Which plates to lay out before you start, and what goes on the bar for every set.
+function Prep({ id, heat, sets }) {
+  const ui = useUI(), { gear } = useStore(), bar = barOf(id, sets, gear), rows = heat.map(h => ({ name: t`W`, say: t`Warm-up`, kg: h.kg, r: [h.r] }));
+  sets.forEach((x, i) => { const row = rows.at(-1); if (row?.from && row.kg === x.kg) { row.r.push(x.r); row.name = `${row.from}–${i + 1}`; row.say = t`Sets ${row.from} to ${i + 1}`; } else rows.push({ from: i + 1, name: String(i + 1), say: t`Set ${i + 1}`, kg: x.kg, r: [x.r] }); });
+  const all = pile(rows.map(x => bar.at(x.kg)));
+  return html`<h3>${t`Plates to get ready`}</h3>
+    <section class="panel prep">
+      ${all.length ? html`<ul class="kit">${all.map(([kg, n]) => html`<li key=${kg} aria-label=${t`${n} plates of ${kg} kg`}><${PlateFace} kg=${kg}/><b>${n} × ${kgText(kg)}</b></li>`)}</ul><p class="note">${t`For both sides together.`}</p>` : html`<p class="note">${t`You only need the empty bar.`}</p>`}
+      <ol class="loads">${rows.map((x, i) => { const side = bar.at(x.kg); return html`<li key=${i}><span class="n" aria-label=${x.say}>${x.name}</span><span class="grow"><b>${kgText(x.kg)}</b> × ${x.r.every(r => r === x.r[0]) ? fmt(x.r[0]) : x.r.join(', ')}<small>${sideText(side)}</small></span><${MiniPlates} list=${side}/></li>`; })}</ol>
+      ${all.length > 0 && html`<button class="text-btn" onClick=${() => ui.stack('colours')}>${t`Change the colours of your plates`}</button>`}
+    </section>`;
+}
+
 export function LiftSheet({ id, onClose }) {
   const ui = useUI(), s = useStore(), L = EX[id], { settings, gear, plan } = s, can = canDo(L, owns(gear));
   const mine = s.sessions.filter(x => x.lifts?.[id]).sort((a, b) => (a.date < b.date ? 1 : -1));
   const max = maxHistory(s.sessions, id), best = bestReps(s.sessions, id), timed = L.kind === 'time';
-  const item = plan.week.flatMap(d => d.items ?? []).find(i => i.id === id) ?? itemFor(id, s), next = can ? nextSets(item, s, { date: ui.date }) : null;
+  const planned = plan.week.flatMap(d => d.items ?? []).find(i => i.id === id), item = planned ?? itemFor(id, s), next = can ? nextSets(item, s, { date: ui.date }) : null;
   const plates = next && barOf(id, next.sets, gear)?.at(next.sets[0].kg), main = muscles(L.works, 1), helps = muscles(L.works, 0.5).map(low), most = Math.max(...best.map(b => b.r), 1);
   const top = max.length ? max.reduce((m, x) => (x.v > m.v ? x : m)) : null;
+  // In the middle of a workout it is about the sets you are doing, otherwise about the next time.
+  const live = s.draft?.items?.find(i => i.id === id), today = !can || !usesBar(id) ? null : live ?? (planned && ready(planned, s, { date: ui.date, week: weekOf(settings.startDate, ui.date) }));
   // The road ahead: the reps that unlock each next weight.
   const steps = [];
   if (next && !timed && L.kind !== 'body' && L.kind !== 'band') {
@@ -79,6 +94,8 @@ export function LiftSheet({ id, onClose }) {
     <div class="stage"><${Figure} id=${id} disc=${plates?.[0]}/><${BodyMap} works=${L.works} crop label=${t`Main muscles: ${main.join(', ')}`}/></div>
     <p class="muscles"><b>${main.join(', ')}</b>${helps.length > 0 && html` <span>${t`with help from ${and(helps)}`}</span>`}</p>
     ${!can && html`<p class="note">${t`You need: ${missing(id, gear).join(', ')}.`}</p>`}
+
+    ${today && html`<${Prep} id=${id} heat=${today.heat} sets=${live ? live.sets : today.plan}/>`}
 
     <h3>${t`How to do it`}</h3><ol class="how">${L.how.map((x, i) => html`<li key=${i}>${tr(x)}</li>`)}</ol>
 

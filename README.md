@@ -23,12 +23,14 @@ Is there an empty strip under the menu? That is an iPhone bug with apps from the
 ## What it does
 
 - **Profile and plan.** A few short questions, then a training week with exercises, sets, reps and weights that fit your answers. Change an answer later and it offers a new plan. Several people can share one phone, each with their own profile.
+- **Training days.** Take a day out, add one, move or swap days, or change how long a workout takes. Your workouts stay. The other days make up for what would be missing, and before anything is saved Vorm shows what changes, whether every big muscle still gets enough, and which muscles get less.
 - **Your goal.** Six main goals: lose fat and keep muscle, lose fat and build muscle, build muscle, get stronger, improve stamina, or stay healthy. On top of that you can pick up to two things to focus on: glutes and legs, the upper body, shoulders and arms, your core, pull-ups, push-ups, the bench press, squat or deadlift, long days at a desk, running or jumping higher.
 - **Exercises.** Vorm knows 138, each with a drawing and how to do it. Swap any of them, choose how to split the week, or ask for other exercises.
 - **Cardio.** Brisk walks, easy runs, rides or rows on your free days, and intervals with their own timer.
 - **Why this plan.** Every plan shows how many sets each muscle gets in a week next to what your goal asks for, and the studies behind it, with links.
-- **Your weights.** Count your own plates from 0.5 to 25 kg, with your bars and dumbbells. Vorm only asks for weights you can load, and shows which plates go on each side.
-- **Workouts.** Every set climbs on its own. When a set has earned the next weight, it moves up.
+- **Your weights.** Count your own plates from 0.5 to 25 kg, with your bars and dumbbells. Vorm only asks for weights you can load, and shows which plates go on each side. The page of an exercise lists all the plates to get ready before you start. If yours have other colours, give every plate its own.
+- **Workouts.** Every set climbs on its own. When a set has earned the next weight, it moves up. The last five seconds of a rest are counted down with short notes, and a longer one says go. There are three sounds to choose from.
+- **How it went.** After a workout you see whether you stayed within the time, how long your rests really were, where you went over and before which set, and which sets went better or worse than planned.
 - **Food.** Write what you ate, like "4 pancakes with strawberry jam", and Vorm works out the calories and what is left for the day. There are about 680 foods with real portion sizes, a barcode scanner, and packaged foods from Open Food Facts.
 - **Progress.** Weight trend, strength, weekly muscle volume, records, and a weekly check-in that tells you whether to eat more, less or the same.
 - **Music.** A slim row on top of the workout. Spotify can be controlled right there. Other apps open with one tap.
@@ -61,7 +63,8 @@ The big lifts come first and stay for twelve weeks, so you can see them go up. T
 
 - **Sharing it:** just send the link. Every phone keeps its own data, so nobody sees what anybody else logs. Updates reach everyone. On an iPhone it has to be added to the Home Screen before answering the questions. The first screen says so, and the **?** there plays a short video of how.
 - **Backups:** your profile, then **Save a backup**. Do it every week or two. Deleting the app from the Home Screen deletes its data.
-- **Rest timer:** it beeps while the app is open and the phone is unmuted. An iPhone pauses web apps when the screen is locked, so it can't alert you then. The screen stays on during a workout.
+- **Rest timer:** its sounds play next to your music, as long as Vorm is open on the screen and the phone isn't muted. An iPhone pauses web apps in the background and when the screen is locked, so it can't alert you then. The screen stays on during a workout.
+- **Time feedback** comes from when you tick off each set, so tick them off as you go. Workouts from before version 7 have none.
 - **Spotify:** needs Premium and a free Client ID from https://developer.spotify.com/dashboard. The steps are in the app. The ID and the sign-in stay on the phone where you entered them, so they are not part of the app that others open. An ID like that works for its owner and up to five more people, so a public release needs Spotify's approval.
 - **What leaves the phone:** a search for packaged foods or a scanned barcode goes to Open Food Facts, and Spotify's own controls go to Spotify. Nothing else.
 
@@ -72,12 +75,16 @@ There is no build step: the files here are the app.
 | Want to change | File |
 | --- | --- |
 | Exercises and how to do them | `js/exercises.js` |
-| How a plan is put together, food targets | `js/coach.js` |
+| How a plan is put together and adapted to other days, food targets | `js/coach.js` |
+| The pages for changing the training days | `js/days.js` |
 | Splits, and which exercises suit which place in the week | `js/slots.js` |
 | What people can focus on, and what that changes | `js/wishes.js` |
 | The reasons and studies shown in the app | `js/why.js` |
 | Next-weight rule, check-in rule | `js/logic.js` |
 | Which weights and plates are possible | `js/loads.js`, `js/gear.js` |
+| Plate colours | `js/colours.js`, and the usual ones in `js/gear.js` |
+| Feedback on time and reps | `js/pace.js`, `js/summary.js` |
+| Sounds of the rest timer | `TONES` in `js/ui.js` |
 | Foods and portions | `js/foods.js` |
 | How a sentence becomes a meal | `js/eat.js` |
 | Estonian and Russian texts | `js/lang/et.js`, `js/lang/ru.js` |
@@ -87,7 +94,7 @@ There is no build step: the files here are the app.
 
 After any change, raise `VERSION` by one in `sw.js` and push to `main`. GitHub updates the site in a minute or two, and the phone shows it the second time you open the app. A new file also goes into the list in `sw.js`, except the videos: they are only loaded when someone opens them.
 
-Run it locally with `npm start`. `npm test` checks the training rules, thousands of generated plans, the food list, sentences in three languages, both translations and old saved data.
+Run it locally with `npm start`. `npm test` checks the training rules, thousands of generated plans and changed weeks, the food list, sentences in three languages, both translations and old saved data.
 
 ## Credits
 

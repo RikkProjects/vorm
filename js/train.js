@@ -1,20 +1,20 @@
 // The workout screen: choosing a session, logging sets, cardio, and the rest timer.
-import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import { html, useState } from '../vendor/preact-htm.js';
 import { EX } from './exercises.js';
 import { itemFor, workoutName, cardioName, minutesFor } from './coach.js';
 import { loadsFor, usesBar, barWeight, ladder, stepUp, sideText, changeText } from './loads.js';
-import { isRecord, recordsIn, bestMax } from './strength.js';
-import { WEEKS, EASY_WEEK, TEST_WEEK, weekOf, cardioOf, partsOf, dayIndex, monday, addDays, ready, readyDay, nextSets, goalReps, repsAt, planText, setsText, eachText, handText, countSets, volume, muscleSets, clock } from './logic.js';
+import { isRecord } from './strength.js';
+import { WEEKS, EASY_WEEK, TEST_WEEK, weekOf, cardioOf, partsOf, dayIndex, monday, addDays, ready, readyDay, goalReps, repsAt, planText, setsText, eachText, handText, clock } from './logic.js';
 import { t, tr, fmt, kg as kgText, unit, low, dayName, dayShort, dateText } from './i18n.js';
 import { useStore, change, get, newId } from './store.js';
-import { useUI, Sheet, Switch, Choice, useTick, useAwake, readySound, beep, tick } from './ui.js';
+import { useUI, Switch, Choice, useTick, useAwake, readySound, useCountdown, tick } from './ui.js';
 import { Icon, MiniPlates, BodyMap, Thumb } from './graphics.js';
 import { LoadedBar } from './bar.js';
 import { MusicButton, MusicRow } from './music.js';
 
 /* ---------- starting and saving ---------- */
 
-const fresh = ({ id, role, lo, hi, test, text, plan, heat }) => ({ id, role, lo, hi, test, text, left: null, heat: heat.map(h => ({ ...h, done: false })), sets: plan.map(x => ({ ...x, done: false })) });
+const fresh = ({ id, role, lo, hi, test, text, plan, heat }) => ({ id, role, lo, hi, test, text, left: null, heat: heat.map(h => ({ ...h, done: false })), sets: plan.map(x => ({ ...x, aim: test ? null : x.r, done: false })) });
 // day: 0 for Monday and so on, or null for an empty workout.
 export function startLifting(day, short, date) {
   change(s => {
@@ -46,9 +46,13 @@ export function logCardio(ui, { kind, rounds, mins }, date) {
   ui.toast(t`${mins} minutes logged`, () => change(s => { s.sessions = s.sessions.filter(x => x.id !== id); }));
 }
 
-const toSession = d => ({
-  id: d.id, type: 'lift', day: d.day, name: d.name, date: d.date, week: d.week, easy: d.easy, short: d.short, start: d.start, mins: Math.max(1, Math.round((Date.now() - d.start) / 6e4)),
-  lifts: Object.fromEntries(d.items.map(i => [i.id, { sets: i.sets.filter(x => x.done).map(({ kg, r }) => ({ kg, r })), left: i.left, range: [i.lo, i.hi], ...(i.role ? { role: i.role } : {}), ...(i.test ? { test: true } : {}) }]).filter(([, l]) => l.sets.length)),
+// When a set or a warm-up was ticked off. Undoing it and doing it again right away keeps the first time.
+const stamp = x => { x.done = !x.done; if (x.done && !(Date.now() - x.at < 18e4)) x.at = Date.now(); };
+// The workout ends when you finish it, or two minutes after the last set if you forgot to.
+const endOf = d => { const last = Math.max(0, ...d.items.flatMap(i => i.sets).filter(x => x.done && x.at).map(x => x.at)), now = Date.now(); return last && now - last > 6e5 ? last + 12e4 : now; };
+export const toSession = (d, { restMain, restOther }) => ({
+  id: d.id, type: 'lift', day: d.day, name: d.name, date: d.date, week: d.week, easy: d.easy, short: d.short, start: d.start, mins: Math.max(1, Math.round((endOf(d) - d.start) / 6e4)), rests: [restMain, restOther],
+  lifts: Object.fromEntries(d.items.map(i => [i.id, { sets: i.sets.filter(x => x.done).map(({ kg, r, at, aim }) => ({ kg, r, ...(at ? { at: Math.round((at - d.start) / 1000) } : {}), ...(aim != null ? { aim } : {}) })), left: i.left, range: [i.lo, i.hi], ...(i.role ? { role: i.role } : {}), ...(i.test ? { test: true } : {}) }]).filter(([, l]) => l.sets.length)),
 });
 
 // The row you are on: warm-ups first, unless you already started the real sets.
@@ -74,18 +78,19 @@ function Exercise({ item, index, s }) {
   const done = i => {
     readySound(); tick();
     edit((it, dr) => {
-      const x = it.sets[i]; x.done = !x.done;
+      const x = it.sets[i]; stamp(x);
       if (!x.done) { dr.rest = null; return; }
       const secs = L.main ? settings.restMain : settings.restOther;
       dr.rest = dr.items.some(o => o.sets.some(v => !v.done)) ? { until: Date.now() + secs * 1000, total: secs } : null;
     });
   };
-  const warm = i => { readySound(); tick(); edit(it => { it.heat[i].done = !it.heat[i].done; }); };
+  const warm = i => { readySound(); tick(); edit(it => { stamp(it.heat[i]); }); };
   const setReps = (i, r) => edit(it => { it.sets[i].r = Math.max(0, r); });
   // A new weight also changes how many reps to expect.
   const setKg = (i, kg, rest) => edit(it => it.sets.forEach((x, k) => {
     if (k !== i && !(rest && k > i && !x.done)) return;
     if (!x.done && x.kg && kg && !L.own) x.r = Math.max(1, Math.min(20, repsAt(x.kg, x.r, 1, kg)));
+    if (x.kg !== kg) x.aim = x.done || item.test ? null : x.r;
     x.kg = kg; x.goal = item.test ? null : goalReps(item, kg, gear);
   }));
   const askKg = i => {
@@ -142,7 +147,7 @@ function Exercise({ item, index, s }) {
           <span role="cell"><button class="tick" aria-pressed=${x.done} aria-label=${x.done ? t`Set ${i + 1} is logged. Undo` : t`Log set ${i + 1}`} onClick=${() => done(i)}><${Icon} name="check"/></button></span></div>`;
       })}
     </div>
-    ${!item.test && html`<div class="between"><button class="text-btn" disabled=${item.sets.length > 7} onClick=${() => edit(it => { it.sets.push({ ...it.sets.at(-1), was: null, done: false }); })}>${t`Add a set`}</button>
+    ${!item.test && html`<div class="between"><button class="text-btn" disabled=${item.sets.length > 7} onClick=${() => edit(it => { it.sets.push({ ...it.sets.at(-1), was: null, done: false, at: null, aim: it.sets.at(-1).r }); })}>${t`Add a set`}</button>
       <button class="text-btn" disabled=${item.sets.length < 2 || item.sets.at(-1).done} onClick=${() => edit(it => { it.sets.pop(); })}>${t`Remove a set`}</button>
       <button class="text-btn" disabled=${begun} onClick=${swap}>${t`Swap`}</button></div>`}
 
@@ -162,7 +167,7 @@ function Closed({ item, index, gear }) {
   const bar = barOf(item.id, item.sets, gear), done = item.sets.filter(x => x.done), all = done.length === item.sets.length;
   return html`<li class=${`ex${all ? ' all' : ''}`} id=${`ex-${index}`}><button class="ex-title" aria-expanded="false" onClick=${() => openLift(index)}>
     <${Thumb} id=${item.id} disc=${bar?.at(item.sets[0].kg)[0]}/><span class="grow"><b>${tr(EX[item.id].name)}</b><small>${done.length ? setsText(item.id, done) : perText(item.id, item.sets)}</small></span>
-    ${all ? html`<i class="ok"><${Icon} name="check"/></i>` : done.length ? html`<span class="num soft">${done.length}/${item.sets.length}</span>` : html`<${Icon} name="down"/>`}</button></li>`;
+    ${all ? html`<i class="ok"><${Icon} name="check"/></i>` : done.length ? html`<span class="num soft">${done.length}/${item.sets.length}</span>` : html`${bar && html`<${MiniPlates} list=${bar.at(item.sets[0].kg)}/>`}<${Icon} name="down"/>`}</button></li>`;
 }
 
 /* ---------- the whole session ---------- */
@@ -181,28 +186,6 @@ function Session({ s }) {
     ${(d.short || d.easy) && html`<p class="sub">${d.easy ? t`Easy week: same weights, fewer sets.` : t`The 20-minute version.`}</p>`}
     <ol class="lifts">${d.items.map((item, i) => (d.open === i ? html`<${Exercise} key=${item.id} item=${item} index=${i} s=${s}/>` : html`<${Closed} key=${item.id} item=${item} index=${i} gear=${s.gear}/>`))}</ol>
     <button class="btn quiet add" onClick=${() => ui.open('library', { without: d.items.map(i => i.id), onPick: addLift })}><${Icon} name="plus"/>${t`Add an exercise`}</button>`;
-}
-
-export function FinishSheet({ onClose }) {
-  const ui = useUI(), s = useStore(), d = s.draft;
-  if (d?.type !== 'lift') return null;
-  const session = toSession(d), n = countSets(session), planned = d.items.reduce((m, i) => m + i.sets.length, 0), after = { ...s, sessions: [...s.sessions, session] }, records = recordsIn(session, s.sessions), moved = Math.round(volume(session));
-  const leave = () => { const old = structuredClone(d); change(x => { x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout discarded`, () => change(x => { x.draft ??= old; })); };
-  if (!n) return html`<${Sheet} title=${t`Nothing logged yet`} onClose=${onClose}><p>${t`Tap the check mark after each set. If you started this workout by mistake, discard it.`}</p><div class="pair"><button class="btn quiet" onClick=${leave}>${t`Discard`}</button><button class="btn" onClick=${onClose}>${t`Keep going`}</button></div><//>`;
-  const save = () => { change(x => { x.sessions.push(session); x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout saved`); };
-  const works = muscleSets([session]), most = Math.max(...Object.values(works), 1);
-  return html`<${Sheet} title=${n < planned ? t`Finish early?` : t`Workout done`} tall read onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${leave}>${t`Discard`}</button><button class="btn" onClick=${save}>${t`Save workout`}</button></div>`}>
-    <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(session.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${n < planned ? t`${n} of ${planned}` : fmt(n)}</b></div>${moved > 0 && html`<div><small>${t`Total lifted`}</small><b>${kgText(moved)}</b></div>`}</div>
-    ${records.length > 0 && html`<h3>${t`New records`}</h3><${RecordRows} records=${records}/>`}
-    <h3>${t`Next time`}</h3>
-    <div class="group">${d.items.filter(i => session.lifts[i.id]).map(i => {
-      const l = session.lifts[i.id], plan = l.test || d.easy ? null : nextSets({ id: i.id, role: i.role, lo: i.lo, hi: i.hi, sets: l.sets.length }, after);
-      return html`<div class="row" key=${i.id}><${Thumb} id=${i.id}/><span class="grow"><b>${tr(EX[i.id].name)}</b><small>${l.test ? t`${l.sets[0].r} reps with ${l.sets[0].kg} kg means you could probably lift about ${Math.round(bestMax(session, i.id))} kg once.` : plan ? plan.text : t`Easy week, so nothing changes.`}</small></span>
-        ${plan && plan.sets[0].kg > 0 && html`<span class="num right"><b>${fmt(plan.sets[0].kg)}</b><small>${tr('kg')}</small></span>`}</div>`;
-    })}</div>
-    <h3>${t`What you trained`}</h3>
-    <${BodyMap} works=${Object.fromEntries(Object.entries(works).map(([m, v]) => [m, v / most]))} label=${t`Muscles trained in this workout`}/>
-  <//>`;
 }
 
 /* ---------- cardio ---------- */
@@ -234,13 +217,13 @@ function Cardio({ s }) {
       <p class="note mid">${secs / 60 >= goal ? t`You reached ${goal} minutes.` : t`The target is ${goal} minutes.`} ${paceText(d)}</p><${StopButtons} stop=${stop}/></section>`}`;
 }
 
-// Intervals: counts down the part you are in and beeps when the next one starts.
+// Intervals: counts down the part you are in, and the sound tells you when the next one starts.
 function Rounds({ d, secs, stop }) {
-  const parts = partsOf(d.rounds), rang = useRef(null);
+  const parts = partsOf(d.rounds);
   let at = 0, before = 0;
   while (at < parts.length && secs >= before + parts[at].secs) before += parts[at++].secs;
-  useEffect(() => { if (rang.current != null && rang.current !== at) beep(); rang.current = at; }, [at]);
   const part = parts[at], left = part ? before + part.secs - secs : 0, next = parts[at + 1];
+  useCountdown(part ? d.start + (before + part.secs - (d.skip ?? 0)) * 1000 : null);
   const name = { warm: t`Warm-up`, hard: t`Hard`, easy: t`Easy`, cool: t`Cool-down` };
   const say = { warm: t`Start slowly and get a little faster.`, hard: t`Go hard. You should only be able to say a few words.`, easy: t`Slow down and catch your breath.`, cool: t`Slow down until your breathing is calm.` };
   return html`<section class="panel walk rounds">
@@ -300,14 +283,9 @@ export function Train() {
 /* ---------- rest timer, shown above the tab bar on every screen ---------- */
 
 export function RestBar() {
-  const s = useStore(), rest = s.draft?.rest, rang = useRef(null);
-  useTick(250, !!rest);
+  const s = useStore(), rest = s.draft?.rest;
+  useTick(250, !!rest); useCountdown(rest?.until);
   const left = rest ? Math.ceil((rest.until - Date.now()) / 1000) : 0;
-  useEffect(() => {
-    if (!rest || left > 0 || rang.current === rest.until) return;
-    rang.current = rest.until;
-    if (left > -3) beep();
-  });
   if (!rest || left < -600) return null;
   const set = fn => change(x => { if (x.draft?.rest) fn(x.draft); }), over = left <= 0;
   // What comes next, so you can load the bar while you rest.
@@ -317,10 +295,11 @@ export function RestBar() {
     const L = EX[item.id], bar = barOf(item.id, item.sets, s.gear), last = item.sets.filter(x => x.done).at(-1), move = bar && last ? changeText(bar.at(last.kg), bar.at(now.row.kg)) : '';
     hint = `${last ? t`Next set` : tr(L.short)}: ${recordText({ id: item.id, ...now.row })}${move ? `. ${move}` : ''}`;
   }
-  return html`<div class=${`rest${over ? ' over' : ''}`} role="timer" aria-label=${over ? t`Rest is over` : t`Rest, ${left} seconds left`}>
+  return html`<div class=${`rest${over ? ' over' : left < 6 ? ' soon' : ''}`} role="timer" aria-label=${over ? t`Rest is over` : t`Rest, ${left} seconds left`}>
     <i style=${{ transform: `scaleX(${over ? 1 : Math.min(1, left / rest.total)})` }}/>
-    <p><b class="num">${over ? (left > -5 ? t`Go` : `+${clock(-left)}`) : clock(left)}</b><small>${hint}</small></p>
+    <p><b class="num" key=${over ? 'go' : left < 6 ? left : 'rest'}>${over ? (left > -5 ? t`Go` : `+${clock(-left)}`) : clock(left)}</b><small>${hint}</small></p>
     ${!over && html`<button aria-label=${t`15 seconds less`} onClick=${() => set(d => { d.rest.until -= 15000; })}>−15</button><button aria-label=${t`15 seconds more`} onClick=${() => set(d => { d.rest.until += 15000; d.rest.total = Math.max(d.rest.total, left + 15); })}>+15</button>`}
     <button onClick=${() => set(d => { d.rest = null; })}>${over ? t`Close` : t`Skip`}</button>
+    <span class="sr" aria-live="assertive">${over && left > -5 ? t`Rest is over` : ''}</span>
   </div>`;
 }

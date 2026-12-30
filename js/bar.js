@@ -159,8 +159,9 @@ function stage(canvas) {
 }
 
 // list: the plates on one side, [15, 10], heaviest on the inside. kind: bar, ez or smith.
-export function LoadedBar({ list, kind = 'bar', label, onTake }) {
-  const { gear } = useStore(), box = useRef(null), own = useRef(null), seen = {}, bar = BARS[kind] ? kind : 'bar';
+// gear: only where the plates on screen are not the saved ones yet.
+export function LoadedBar({ list, kind = 'bar', label, gear: given, onTake }) {
+  const saved = useStore().gear, gear = given ?? saved, box = useRef(null), own = useRef(null), seen = {}, bar = BARS[kind] ? kind : 'bar';
   const sizes = list.map(kg => plateSize(kg, gear)), long = sizes.reduce((n, [, t]) => n + t / 100 + GAP, 0), squeeze = Math.min(1, (BARS[bar].room - 0.025) / Math.max(long, 0.001));
   let at = 0;
   const items = list.map((kg, i) => {
@@ -176,8 +177,8 @@ export function LoadedBar({ list, kind = 'bar', label, onTake }) {
 }
 
 // A plate seen from the front, for the plate picker.
-export function PlateFace({ kg, colour }) {
-  const { gear } = useStore(), box = useRef(null), tone = colour ?? colourOf(kg, gear), model = modelOf(kg, gear), small = model[0] === 's', word = fmt(0.5) + tr('kg');
+export function PlateFace({ kg, colour, gear: given }) {
+  const saved = useStore().gear, gear = given ?? saved, box = useRef(null), tone = colour ?? colourOf(kg, gear), model = modelOf(kg, gear), small = model[0] === 's', word = fmt(0.5) + tr('kg');
   useEffect(() => {
     const canvas = box.current, g = canvas.getContext('2d');
     const paint = () => {

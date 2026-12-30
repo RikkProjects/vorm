@@ -101,7 +101,7 @@ export function HistorySheet({ onClose }) {
       const walk = x.type === 'walk', records = walk ? 0 : recordsIn(x, s.sessions.filter(y => y.date < x.date)).length, moved = walk ? 0 : Math.round(volume(x));
       return html`<section class="past" key=${x.id}><button class="row" aria-expanded=${open === x.id} onClick=${() => setOpen(open === x.id ? null : x.id)}><${Icon} name=${walk ? (x.kind === 'bike' ? 'bike' : 'walk') : 'train'}/><span class="grow"><b>${walk ? cardioName(x.kind, x.hard) : workoutName(x.name)}</b><small>${[`${dayShort(x.date)} ${dateShort(x.date)}`, unit(x.mins, 'min'), moved > 0 && kgText(moved)].filter(Boolean).join(', ')}</small></span>${records > 0 && html`<em class="pr"><${Icon} name="trophy"/>${records}</em>`}<${Icon} name="down"/></button>
       ${open === x.id && html`<div class="past-body">${!walk && html`<ul>${Object.entries(x.lifts).map(([id, l]) => html`<li key=${id}><span>${tr(EX[id].short)}</span><span class="num">${setsText(id, l.sets)}</span></li>`)}<li><span>${t`Sets`}</span><span class="num">${countSets(x)}</span></li></ul>`}
-        <button class="text-btn danger" onClick=${() => remove(x)}>${t`Delete`}</button></div>`}</section>`; })}
+        <div class="between">${!walk && html`<button class="text-btn" onClick=${() => ui.stack('summary', { id: x.id })}>${t`How it went`}</button>`}<button class="text-btn danger" onClick=${() => remove(x)}>${t`Delete`}</button></div></div>`}</section>`; })}
   <//>`;
 }
 

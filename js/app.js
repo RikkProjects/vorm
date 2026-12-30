@@ -6,10 +6,13 @@ import { UI, Toast, NumberSheet } from './ui.js';
 import { Icon, loadArt } from './graphics.js';
 import { Setup, KnownSheet, EditSheet, ReplanSheet } from './setup.js';
 import { Today } from './today.js';
-import { Train, FinishSheet, RestBar } from './train.js';
+import { Train, RestBar } from './train.js';
+import { FinishSheet, SummarySheet } from './summary.js';
 import { LoadSheet, DialSheet, LiftSheet, NoteSheet } from './lift.js';
 import { PlanSheet, SlotSheet, SwapSheet, LibrarySheet } from './planedit.js';
 import { SetsSheet, WhySheet } from './planinfo.js';
+import { DaysSheet, DaySheet } from './days.js';
+import { ColoursSheet } from './colours.js';
 import { Food, AddFoodSheet, AmountSheet, NewFoodSheet, QuickAddSheet, ScanSheet } from './food.js';
 import { Progress, HistorySheet, WeighinsSheet, TextSheet } from './progress.js';
 import { ProfileSheet } from './profile.js';
@@ -20,8 +23,8 @@ import { MusicSheet, MusicCodeSheet, comeBack } from './music.js';
 const TABS = { today: [() => t`Today`, Today], train: [() => t`Workout`, Train], food: [() => t`Food`, Food], progress: [() => t`Progress`, Progress] };
 const SHEETS = {
   number: NumberSheet, text: TextSheet,
-  finish: FinishSheet, load: LoadSheet, dial: DialSheet, lift: LiftSheet, note: NoteSheet,
-  plan: PlanSheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet, sets: SetsSheet, why: WhySheet,
+  finish: FinishSheet, summary: SummarySheet, load: LoadSheet, colours: ColoursSheet, dial: DialSheet, lift: LiftSheet, note: NoteSheet,
+  plan: PlanSheet, days: DaysSheet, day: DaySheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet, sets: SetsSheet, why: WhySheet,
   addFood: AddFoodSheet, amount: AmountSheet, newFood: NewFoodSheet, quickAdd: QuickAddSheet, scan: ScanSheet,
   history: HistorySheet, weighins: WeighinsSheet,
   profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, install: InstallSheet, music: MusicSheet, musicCode: MusicCodeSheet,

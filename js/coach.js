@@ -147,7 +147,7 @@ function choose(place, day, wk, small, muscle) {
   // The day after a heavy pull from the floor, the back of your legs gets something lighter.
   for (const x of pool(day.tired && slot.startsWith('hinge') ? 'hams' : place, wk)) {
     const { id } = x.item;
-    if (day.items.some(i => i.id === id) || (small && (!x.suits || (small === 'wish' ? parts(EX[id]).some(([m, share]) => (day.load[m] ?? 0) + 2 * share > wk.mostToday + 1) : !roomFor(EX[id].p, day, wk) || !worth(wk, day, id, 2)))) || (muscle && EX[id].works[muscle] !== 1)) continue;
+    if ((wk.only && !wk.only.has(id)) || day.items.some(i => i.id === id) || (small && (!x.suits || (small === 'wish' ? parts(EX[id]).some(([m, share]) => (day.load[m] ?? 0) + 2 * share > wk.mostToday + 1) : !roomFor(EX[id].p, day, wk) || !worth(wk, day, id, 2)))) || (muscle && EX[id].works[muscle] !== 1)) continue;
     if (PUSHUPS.includes(id) && day.items.some(i => PUSHUPS.includes(i.id))) continue;                       // one kind of push-up a day
     // Something new comes before something you already did this week, except on the lighter day of a lift and for what you practise.
     // And never what you did the day before, when there is anything else.
@@ -187,31 +187,13 @@ function worth(wk, day, id, n) {
   return open ? sum * even : 0;                                                     // 0: nothing left that still needs it
 }
 
-export const COACH = 6;                                    // goes up when plans get better, so older plans get an offer
-export function makePlan(s) {
-  const { profile, gear } = s, dates = [...profile.days].sort((a, b) => a - b).slice(0, 6), have = owns(gear), level = profile.level ?? 1, wishes = wishesOf(profile), rest = restFor(profile), room = profile.minutes + 2.4;
-  const split = splitOf(profile, gear), wk = { s, have, mix: profile.mix ?? 0, pools: {}, skills: wishes.some(isSkill), twice: twiceOf(profile), goal: weekGoal(profile), more: moreOf(profile), push: 0, pull: 0, most: MOST_A_WEEK[level], mostToday: MOST_A_DAY[level], sets: {}, times: {}, days: [] };
-  const time = items => exact(items, rest), limit = i => Math.min(FLOOR.includes(i.id) ? (profile.goal === 'strong' ? 4 : 3) + (wishes.includes('dead') ? 1 : 0) : 9, i.role === 'l' ? 4 : 9, (level ? LIMIT[profile.goal] : NEW_LIMIT)[kindOf(EX[i.id], gear)]), most = exercisesIn(profile), old = profile.age >= 65;
-
-  // First the big lifts of every day.
-  split.days.forEach(([name, ...places], k) => {
-    const before = wk.days[k - 1], day = { at: dates[k], name, items: [], load: {}, fixed: 0, kept: new Set(), opens: new Set(), asked: 0, tired: before?.at === dates[k] - 1 && before.items.some(i => EX[i.id].p === 'hinge' && EX[i.id].main) };
-    wk.days.push(day);
-    for (const [n, p] of withPull(places, most, wk.skills).entries()) { if (day.items.length >= most) break; const item = choose(p, day, wk); if (item) { add(wk, day, item, true); if (SKILLS.includes(p)) day.kept.add(item.id); if (wk.skills && !n) day.lead = item.id; } }
-    // Balance is a skill, and from 65 on it is worth training every time.
-    if (old) add(wk, day, { ...itemFor('balance', s), sets: 2 });
-    fit(day, wk, room, time);
-  });
-  // Then what your wishes ask for, in turns, so each of them gets something when time is short.
-  for (let k = 0; k < dates.length; k++) for (let n = 0; n < 3; n++) for (const w of wishes) { const [place, times, opens] = MUST[w]?.[n] ?? []; if (k < times) insist(wk, place, k, opens, room, time, most + (old ? 2 : 1)); }
-  // With many days the big lifts alone can be more than a muscle needs. The later ones of a day give up a set first.
-  for (;;) {
-    const spare = wk.days.flatMap(d => d.items.map((i, n) => [d, i, n])).filter(([d, i, n]) => i.sets > (n ? 2 : 3) && !d.kept.has(i.id) && direct(EX[i.id]).length && direct(EX[i.id]).every(m => (wk.sets[m] ?? 0) - 1 >= wk.goal[m]))
-      .sort((a, b) => b[2] - a[2] || b[1].sets - a[1].sets)[0];
-    if (!spare) break;
-    spare[1].sets--; count(wk, spare[0], spare[1].id, -1);
-  }
-  // Then everything else, always where one more minute brings the most.
+// What both ways of planning a week share: the week so far with the numbers of this person, and the step that adds whatever brings the most.
+// only (in wk): the exercises it may choose from, when it should stay with the ones you have.
+function workbench(s) {
+  const { profile, gear } = s, level = profile.level ?? 1, wishes = wishesOf(profile), rest = restFor(profile), room = profile.minutes + 2.4, most = exercisesIn(profile), old = profile.age >= 65;
+  const wk = { s, have: owns(gear), mix: profile.mix ?? 0, pools: {}, skills: wishes.some(isSkill), twice: twiceOf(profile), goal: weekGoal(profile), more: moreOf(profile), push: 0, pull: 0, most: MOST_A_WEEK[level], mostToday: MOST_A_DAY[level], sets: {}, times: {}, days: [], only: null };
+  const time = items => exact(items, rest), limit = i => Math.min(FLOOR.includes(i.id) ? (profile.goal === 'strong' ? 4 : 3) + (wishes.includes('dead') ? 1 : 0) : 9, i.role === 'l' ? 4 : 9, (level ? LIMIT[profile.goal] : NEW_LIMIT)[kindOf(EX[i.id], gear)]);
+  // Adds one set or one exercise, always where one more minute brings the most.
   // only: a new exercise, not another set of one that is there. muscle: it has to train this one.
   const more = (days, only, muscle) => {
     let best = null, value = 0;
@@ -238,7 +220,52 @@ export function makePlan(s) {
     best?.();
     return !!best;
   };
-  // Every big muscle should work on two days of the week, so that comes first.
+  // Nobody changes clothes for two exercises.
+  const atLeastThree = day => {
+    const { goal: aim, most: top } = wk;
+    while (day.items.filter(i => i.id !== 'balance').length < 3) {
+      Object.assign(wk, { goal: Object.fromEntries(Object.keys(aim).map(m => [m, 60])), most: 60 });
+      const had = day.items.length;
+      day.few = true; more([day], true); day.few = false;
+      Object.assign(wk, { goal: aim, most: top });
+      if (day.items.length > had) continue;
+      const i = day.items.findLast((x, n) => x.sets > (n ? 2 : 3)) ?? day.items.findLast(x => x.sets > 2);
+      if (!i) break;
+      i.sets--; count(wk, day, i.id, -1);
+    }
+  };
+  return { wk, level, wishes, room, most, old, time, limit, more, atLeastThree };
+}
+const newDay = (at, name, more = {}) => ({ at, name, items: [], load: {}, fixed: 0, kept: new Set(), opens: new Set(), asked: 0, ...more });
+// Week 12 tests a lift you know your numbers on, so you can see what twelve weeks did. What you want to get better at comes first.
+function testFor(profile, week) {
+  const known = [...wishesOf(profile), 'bench', 'squat', 'dead', 'press'].find(id => profile.known?.[id] && week.some(d => d.items?.some(i => i.id === id)));
+  return known ? { id: known, kg: profile.known[known].kg } : null;
+}
+
+export const COACH = 6;                                    // goes up when plans get better, so older plans get an offer
+export function makePlan(s) {
+  const { profile, gear } = s, dates = [...profile.days].sort((a, b) => a - b).slice(0, 6), split = splitOf(profile, gear), { wk, level, wishes, room, most, old, time, more, atLeastThree } = workbench(s);
+
+  // First the big lifts of every day.
+  split.days.forEach(([name, ...places], k) => {
+    const before = wk.days[k - 1], day = newDay(dates[k], name, { tired: before?.at === dates[k] - 1 && before.items.some(i => EX[i.id].p === 'hinge' && EX[i.id].main) });
+    wk.days.push(day);
+    for (const [n, p] of withPull(places, most, wk.skills).entries()) { if (day.items.length >= most) break; const item = choose(p, day, wk); if (item) { add(wk, day, item, true); if (SKILLS.includes(p)) day.kept.add(item.id); if (wk.skills && !n) day.lead = item.id; } }
+    // Balance is a skill, and from 65 on it is worth training every time.
+    if (old) add(wk, day, { ...itemFor('balance', s), sets: 2 });
+    fit(day, wk, room, time);
+  });
+  // Then what your wishes ask for, in turns, so each of them gets something when time is short.
+  for (let k = 0; k < dates.length; k++) for (let n = 0; n < 3; n++) for (const w of wishes) { const [place, times, opens] = MUST[w]?.[n] ?? []; if (k < times) insist(wk, place, k, opens, room, time, most + (old ? 2 : 1)); }
+  // With many days the big lifts alone can be more than a muscle needs. The later ones of a day give up a set first.
+  for (;;) {
+    const spare = wk.days.flatMap(d => d.items.map((i, n) => [d, i, n])).filter(([d, i, n]) => i.sets > (n ? 2 : 3) && !d.kept.has(i.id) && direct(EX[i.id]).length && direct(EX[i.id]).every(m => (wk.sets[m] ?? 0) - 1 >= wk.goal[m]))
+      .sort((a, b) => b[2] - a[2] || b[1].sets - a[1].sets)[0];
+    if (!spare) break;
+    spare[1].sets--; count(wk, spare[0], spare[1].id, -1);
+  }
+  // Then everything else. Every big muscle should work on two days of the week, so that comes first.
   const today = (d, m) => (d.load[m] ?? 0) >= 1;
   for (const m of ['quadriceps', 'upper-back', 'hamstring', 'chest', 'gluteal']) for (let k = 0; k < 4 && wk.days.filter(d => today(d, m)).length < 2; k++) {
     const others = wk.days.filter(d => !today(d, m));
@@ -249,26 +276,159 @@ export function makePlan(s) {
   while (more(wk.days));
   // Time left over? Muscle and strength still gain a little from more sets. While you eat less, and for staying fit, they don't, so you are done early.
   if (level && ['build', 'strong'].includes(profile.goal)) { for (const m in wk.goal) wk.goal[m] = Math.min(wk.most, wk.goal[m] * 1.25); while (more(wk.days)); }
-  // Nobody changes clothes for two exercises.
-  const { goal: aim, most: top } = wk;
-  for (const day of wk.days) while (day.items.filter(i => i.id !== 'balance').length < 3) {
-    Object.assign(wk, { goal: Object.fromEntries(Object.keys(aim).map(m => [m, 60])), most: 60 });
-    const had = day.items.length;
-    day.few = true; more([day], true); day.few = false;
-    Object.assign(wk, { goal: aim, most: top });
-    if (day.items.length > had) continue;
-    const i = day.items.findLast((x, n) => x.sets > (n ? 2 : 3)) ?? day.items.findLast(x => x.sets > 2);
-    if (!i) break;
-    i.sets--; count(wk, day, i.id, -1);
-  }
+  wk.days.forEach(atLeastThree);
 
   const week = Array.from({ length: 7 }, () => ({ type: 'rest' }));
   for (const d of wk.days) week[d.at] = { type: 'lift', name: d.name, items: inOrder(d, gear) };
   for (const [d, hard] of cardioDays(dates, profile)) week[d] = hard ? { type: 'walk', hard } : { type: 'walk' };
-  // Week 12 tests a lift you know your numbers on, so you can see what twelve weeks did. What you want to get better at comes first.
-  const known = [...wishes, 'bench', 'squat', 'dead', 'press'].find(id => profile.known?.[id] && week.some(d => d.items?.some(i => i.id === id)));
-  const test = known ? { id: known, kg: profile.known[known].kg } : null;
-  return { v: COACH, week, test, cardio: wishes.includes('run') && size(profile) < 35 ? 'run' : gear.have.includes('treadmill') ? 'walk' : gear.have.includes('bike') ? 'bike' : gear.have.includes('rower') ? 'row' : 'walk' };
+  return { v: COACH, week, test: testFor(profile, week), cardio: wishes.includes('run') && size(profile) < 35 ? 'run' : gear.have.includes('treadmill') ? 'walk' : gear.have.includes('bike') ? 'bike' : gear.have.includes('rower') ? 'row' : 'walk' };
+}
+
+/* ---------- the same plan on other days ---------- */
+
+const MOVES = ['squat', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'];                  // what a week should never lose
+const LEG = ['squat', 'lunge', 'quads', 'hams', 'hinge', 'thrust', 'glute'], has = (d, p) => d.items.some(i => EX[i.id].p === p);
+// A day for the upper body or for legs. Once it has both, it is a day for the whole body.
+const kindOfDay = d => { const kind = { upper: 'top', push: 'top', pull: 'top', lower: 'legs', legs: 'legs' }[d.name.split(':')[0]], legs = d.items.some(i => LEG.includes(EX[i.id].p)), top = d.items.some(i => [...PUSH, ...PULL].includes(EX[i.id].p)); return (kind === 'top' && legs) || (kind === 'legs' && top) ? null : kind; };
+
+// Keeps your workouts, but on other days or with more or less time. What was on a day that goes finds a place on the others, as far as
+// your muscles still need it and there is time. A new day gets whatever brings the most on top of the rest.
+// Returns the plan, and from: which day of the old plan every workout was on.
+export function fitDays(s, { days = s.profile.days, minutes = s.profile.minutes } = {}) {
+  const { plan, gear } = s, profile = { ...s.profile, minutes, days: [...days].sort((a, b) => a - b) }, { wk, room, most, old, time, more, atLeastThree } = workbench({ ...s, profile });
+  const all = [0, 1, 2, 3, 4, 5, 6], was = all.filter(i => plan.week[i].type === 'lift'), to = profile.days, gone = was.filter(i => !to.includes(i)), fresh = to.filter(i => !was.includes(i)), from = Object.fromEntries(to.filter(i => was.includes(i)).map(i => [i, i]));
+  // A day that goes and one that comes: the workout moves to the nearest.
+  while (gone.length && fresh.length) {
+    const [a, b] = gone.flatMap(x => fresh.map(y => [x, y])).reduce((m, x) => (gap(...x) < gap(...m) ? x : m));
+    from[b] = a; gone.splice(gone.indexOf(a), 1); fresh.splice(fresh.indexOf(b), 1);
+  }
+  for (const at of to) { const before = plan.week[from[at]], day = newDay(at, before?.name ?? 'full'); wk.days.push(day); for (const i of before?.items ?? []) add(wk, day, { ...i }); day.long = time(day.items); }
+
+  // Never more than before, unless there is more time now.
+  const goal = wk.goal, had = weekSets(plan.week), lost = gone.flatMap(i => plan.week[i].items.filter(x => x.id !== 'balance' && canDo(EX[x.id], wk.have)).map(x => ({ ...x }))), mine = new Set(was.flatMap(i => plan.week[i].items.map(x => x.id)));
+  wk.asked = wishesOf(profile).flatMap(w => MUST[w] ?? []).map(([place]) => PLACES[place === 'smalljump' ? 'jumps' : place].flat());
+  if (minutes <= s.profile.minutes) wk.goal = Object.fromEntries(Object.keys(goal).map(m => [m, Math.max(1, Math.min(goal[m], had[m]))]));
+  if (minutes < s.profile.minutes) for (const d of wk.days) { while (d.items.length > most + (old ? 1 : 0) || time(d.items) > room) { const c = cheapest(wk, d, time, d.items.length > most + (old ? 1 : 0)); if (!c) break; c.cut(); } d.long = 0; }
+
+  const to2 = { time, room, most: most + (old ? 1 : 0), s: { ...s, profile } }, twice = (days, m) => days.filter(d => (d.load?.[m] ?? (d.items ?? []).reduce((n, i) => n + (EX[i.id].works[m] ?? 0) * i.sets, 0)) >= 1).length > 1;
+  for (const m of ['quadriceps', 'upper-back', 'hamstring', 'chest', 'gluteal']) if (twice(plan.week, m)) while (!twice(wk.days, m) && bring(wk, lost, to2, m));
+  while (bring(wk, lost, to2));
+  // The lighter day of a lift takes over when the heavy one is gone.
+  for (const x of was.flatMap(i => plan.week[i].items).filter(x => !x.role && EX[x.id].of)) {
+    const left = wk.days.flatMap(d => d.items.filter(i => i.id === x.id).map(i => [d, i]));
+    if (!left.length || left.some(([, i]) => !i.role)) continue;
+    const [d, i] = left[0]; delete i.role; i.lo = x.lo; i.hi = x.hi;
+    while (i.sets < x.sets && time(d.items) + 2 < Math.max(room, d.long)) { i.sets++; count(wk, d, i.id, 1); }
+  }
+  // Time left over goes to the exercises you have, and with longer workouts to new ones too.
+  const those = wk.days.filter(d => from[d.at] != null);
+  wk.only = mine; while (more(those));
+  if (minutes > s.profile.minutes) { wk.only = null; while (more(those)); }
+
+  // A day on top of the others: a little more of everything. It is built like the days in the usual ways to split a week, whichever adds the most.
+  for (const d of wk.days.filter(d => from[d.at] == null)) {
+    wk.goal = Object.fromEntries(Object.keys(goal).map(m => [m, Math.min(wk.most, Math.max(goal[m], wk.sets[m] ?? 0) * 1.25)])); wk.only = null;
+    const steady = old ? [{ ...itemFor('balance', s), sets: 2 }] : []; let best = null, top = -1;
+    for (const [name, ...places] of splitsOf(profile, gear).flatMap(x => x.days)) {
+      const kept = { sets: { ...wk.sets }, times: { ...wk.times }, push: wk.push, pull: wk.pull }; let sum = 0;
+      d.name = name;
+      for (const p of places.slice(0, most)) { const item = choose(p, d, wk); if (!item) continue; const v = worth(wk, d, item.id, item.sets); if (v && time([...steady, ...d.items, item]) <= room) { sum += v; add(wk, d, item, true); } }
+      if (sum > top) { top = sum; best = { name, items: d.items }; }
+      Object.assign(wk, kept); Object.assign(d, { items: [], load: {}, fixed: 0 });
+    }
+    d.name = best.name; best.items.forEach(i => add(wk, d, i, true));
+    steady.forEach(i => add(wk, d, i));
+    while (more([d]));
+    if (d.items.length < 3 + steady.length) d.name = 'full';                              // too little for this kind of day with your equipment
+    atLeastThree(d);
+  }
+
+  const week = plan.week.map(d => structuredClone(d)), label = {};
+  for (const [b, a] of Object.entries(from)) if (+b !== a) week[a] = week[b].type === 'walk' ? week[b] : { type: 'rest' };       // a workout and a cardio day swap places
+  gone.forEach(i => { week[i] = { type: 'rest' }; });
+  const homeless = fresh.filter(i => plan.week[i].type === 'walk').map(i => plan.week[i]);
+  for (const d of wk.days) {
+    if (!kindOfDay(d) && d.name !== 'own') d.name = 'full';
+    (label[d.name.split(':')[0]] ??= []).push(d);
+  }
+  for (const [kind, list] of Object.entries(label)) if (kind !== 'own') list.forEach((d, n) => { d.name = list.length < 2 ? kind : `${kind}:${kind === 'full' ? 'ABCDEF'[n] : n + 1}`; });
+  for (const d of wk.days) week[d.at] = { type: 'lift', name: d.name, items: from[d.at] == null ? inOrder(d, gear) : slotIn(d.items, plan.week[from[d.at]].items, gear) };
+  // Cardio that lost its day moves to a free one, as long as another day stays free.
+  for (const w of homeless) { const free = all.filter(i => week[i].type === 'rest'), busy = all.filter(i => week[i].type === 'walk'); if (free.length > 1 || (free.length && !busy.length && profile.goal === 'stamina')) week[free.reduce((a, b) => (Math.min(4, ...busy.map(x => gap(x, b))) > Math.min(4, ...busy.map(x => gap(x, a))) ? b : a))] = w; }
+  // One day of the week stays free.
+  if (!week.some(d => d.type === 'rest')) { const walks = all.filter(i => week[i].type === 'walk'), i = walks.findLast(x => !week[x].hard) ?? walks.at(-1); if (i != null) week[i] = { type: 'rest' }; }
+  const test = plan.test && week.some(d => d.items?.some(i => i.id === plan.test.id)) ? plan.test : testFor(profile, week);
+  return { plan: { ...plan, week, test }, profile, from };
+}
+
+// What some sets are worth to the week, seen from without them. The last exercise of a movement counts a lot.
+function lossOf(wk, d, i, n) {
+  const { p } = EX[i.id], last = n === i.sets && MOVES.includes(p) && wk.days.flatMap(o => o.items).filter(x => EX[x.id].p === p).length < 2;
+  count(wk, d, i.id, -n); const v = worth(wk, d, i.id, n); count(wk, d, i.id, n);
+  return v + (last ? 6 : 0);
+}
+// The cut that hurts a day the least for the minutes it saves: a set, or a whole exercise. The big lifts stay as long as they can,
+// and so does the last exercise of a kind that your focus asks for.
+function cheapest(wk, d, time, whole) {
+  let best = null; const now = time(d.items), { gear } = wk.s;
+  for (const i of d.items) {
+    if (i.id === 'balance') continue;
+    for (const n of new Set([...(whole || i.sets < 3 ? [] : [1]), i.sets])) {
+      const items = n === i.sets ? d.items.filter(x => x !== i) : d.items.map(x => (x === i ? { ...x, sets: x.sets - n } : x)), L = EX[i.id], loss = lossOf(wk, d, i, n) + (n === i.sets ? (L.main ? (i.role ? 2 : 6) : isBig(L, gear) ? 1.5 : 0.8) : L.main && !i.role && i.sets < 4 ? 1.5 : 0.15) + (n === i.sets && wk.asked.some(l => l.includes(i.id) && !wk.days.some(o => o !== d && o.items.some(x => l.includes(x.id)))) ? 5 : 0), v = loss / (now - time(items));
+      if (!best || v < best.v) best = { v, loss, cut() { const at = d.items.indexOf(i); count(wk, d, i.id, -n); if (n === i.sets) { d.items.splice(at, 1); wk.times[i.id]--; return () => { d.items.splice(at, 0, i); wk.times[i.id]++; count(wk, d, i.id, n); }; } i.sets -= n; return () => { i.sets += n; count(wk, d, i.id, n); }; } };
+    }
+  }
+  return best;
+}
+// Brings back one exercise from a day that is gone, where it does the most. On a full day something that matters less makes room.
+// The big lifts count for more, because they are the ones you follow. muscle: it has to train this one, on a day that doesn't yet.
+function bring(wk, lost, { time, room, most, s }, muscle) {
+  let best = null, top = 0.5;                                                            // less than this isn't worth touching a workout for
+  for (const x of lost) for (const d of wk.days) {
+    const L = EX[x.id], gone = MOVES.includes(L.p) && !wk.days.some(o => has(o, L.p));
+    if ((muscle && (L.works[muscle] !== 1 || (d.load[muscle] ?? 0) >= 1)) || d.items.some(i => i.id === x.id) || (PUSHUPS.includes(x.id) && d.items.some(i => PUSHUPS.includes(i.id))) || (!gone && !roomFor(L.p, d, wk))) continue;
+    const asked = wk.asked.some(l => l.includes(x.id) && !wk.days.some(o => o.items.some(i => l.includes(i.id))));          // your focus needs it, and the week has none left
+    const kind = kindOfDay(d), fits = !kind || (kind === 'legs') === LEG.includes(L.p) || ['core', 'calves'].includes(L.p) ? 1 : L.main ? 0.95 : 0.8;
+    const close = wk.days.some(o => o !== d && gap(o.at, d.at) < 2 && direct(L).some(m => RANK[m] >= 1 && (o.load[m] ?? 0) >= 3)) ? 0.75 : 1, twin = L.main && d.items.some(i => EX[i.id].main && EX[i.id].p === L.p) ? 0.4 : 1;
+    for (const sets of new Set([Math.max(2, x.sets), 2])) {
+      const item = { ...x, sets }, gain = (Math.max(worth(wk, d, x.id, sets) * (muscle ? 2 : 1), gone || asked ? 5 : 0) + (L.main && !x.role && !wk.times[x.id] ? 3 : 0)) * fits * close * twin, back = [];
+      if (gain <= top) continue;
+      let loss = 0;
+      while (loss * 1.2 < gain && (d.items.length + 1 > most || time([...d.items, item]) > Math.max(room, d.long))) { const c = cheapest(wk, d, time, d.items.length + 1 > most); if (!c) { loss = Infinity; break; } loss += c.loss; back.push(c.cut()); }
+      const cuts = back.length; back.reverse().forEach(undo => undo());
+      if (gain - loss * 1.2 > top) { top = gain - loss * 1.2; best = { x, d, item, cuts }; }
+    }
+  }
+  if (!best) return false;
+  const { x, d, item, cuts } = best;
+  for (let n = 0; n < cuts; n++) cheapest(wk, d, time, d.items.length + 1 > most).cut();
+  if (item.role && !wk.times[item.id]) { delete item.role; const plain = itemFor(item.id, s); item.lo = plain.lo; item.hi = plain.hi; }
+  add(wk, d, item); lost.splice(lost.indexOf(x), 1);
+  return true;
+}
+// New exercises take their place between the ones you had: big lifts early, small ones late.
+function slotIn(items, before, gear) {
+  const rank = i => { const L = EX[i.id]; return i.id === 'balance' ? 5 : ['core', 'calves'].includes(L.p) ? 4 : L.iso ? 3 : L.main ? 0 : isBig(L, gear) ? 1 : 2; }, had = new Set(before.map(i => i.id)), out = before.map(b => items.find(i => i.id === b.id)).filter(Boolean);
+  for (const i of items.filter(i => !had.has(i.id)).sort((a, b) => rank(a) - rank(b))) { const at = out.findLastIndex(o => rank(o) <= rank(i)); out.splice(at + 1, 0, i); }
+  return out;
+}
+
+// What is different in the new week. For every workout: each exercise with where it came from, or how many sets it had.
+// left: what is not in the week any more. once: what comes less often than before.
+export function weekChanges(was, now, from) {
+  const days = (week, id) => week.flatMap((d, i) => (d.items?.some(x => x.id === id) ? [i] : [])), ids = week => [...new Set(week.flatMap(d => d.items ?? []).map(i => i.id))];
+  return {
+    days: now.flatMap((d, at) => (d.items ? [{ at, from: from[at] ?? null, items: d.items.map(i => {
+      const old = was[from[at]]?.items.find(x => x.id === i.id), came = old ? null : days(was, i.id).find(x => !Object.values(from).includes(x));
+      return { ...i, ...(old ? { had: old.sets, ...(old.lo !== i.lo || old.hi !== i.hi ? { reps: [old.lo, old.hi] } : {}) } : { new: true, came: came ?? null }) };
+    }), gone: (was[from[at]]?.items ?? []).filter(x => !d.items.some(i => i.id === x.id)).map(x => x.id) }] : [])),
+    left: ids(was).filter(id => !days(now, id).length), once: ids(now).filter(id => days(now, id).length < days(was, id).length),
+  };
+}
+// How a week does against the goal: the muscles that get too little, and the ones that get a bit less than they could.
+export function coverOf(week, profile) {
+  const got = weekSets(week), goal = weekGoal(profile), share = m => got[m] / goal[m], all = Object.keys(goal);
+  return { few: all.filter(m => share(m) < 0.6), less: all.filter(m => share(m) >= 0.6 && share(m) < 0.85), sets: Object.values(week).reduce((n, d) => n + (d.items ?? []).reduce((k, i) => k + i.sets, 0), 0) };
 }
 
 // When an extra lift pushes the last pull out of a short workout, it takes the place of a press instead.
@@ -400,7 +560,7 @@ export function workoutName(name) {
 export const cardioName = (kind, hard) => (hard ? { bike: t`Bike intervals`, row: t`Rowing intervals` }[kind] ?? t`Intervals on foot` : { bike: t`Easy ride`, row: t`Easy row`, run: t`Easy run` }[kind] ?? t`Brisk walk`);
 
 // Minutes for a list of exercises: warm-ups, loading, lifting and rest.
-const exact = (items, rest) => 5 + items.reduce((n, i) => {
+export const exact = (items, rest) => 5 + items.reduce((n, i) => {
   const L = EX[i.id], sides = L.each ? 1.6 : 1;
   return n + (L.main ? 3 : 1.5) + i.sets * (0.7 * sides + (L.main ? rest.restMain : rest.restOther) / 60);
 }, 0);

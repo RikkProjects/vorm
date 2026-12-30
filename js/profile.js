@@ -7,10 +7,11 @@ import { stockKg } from './loads.js';
 import { monday, addDays, clock } from './logic.js';
 import { LANGS, language, t, tr, fmt, kg, unit, low, dateText, dayShort } from './i18n.js';
 import { useStore, change, exportBackup, readBackup, replaceAll, isDemo, profiles, profileName, switchProfile, addProfile, removeProfile, bodyWeight, speak } from './store.js';
-import { useUI, Sheet, Choice, Switch, android } from './ui.js';
+import { useUI, Sheet, Choice, Switch, android, readySound, trySound } from './ui.js';
 import { Icon } from './graphics.js';
 import { hasWeights } from './setup.js';
 import { musicName } from './music.js';
+import { ColoursRow } from './colours.js';
 
 export const Avatar = () => { const s = useStore(), first = s.profile.name.trim().charAt(0).toLocaleUpperCase(); return first ? html`<b>${first}</b>` : html`<${Icon} name="person"/>`; };
 
@@ -38,9 +39,10 @@ export function ProfileSheet({ onClose }) {
       <${Go} label=${t`Your goal`} value=${tr(GOALS[p.goal])} onClick=${() => ui.stack('edit', { part: 'goal' })}/>
       <${Go} label=${t`Focus`} value=${wishesOf(p).map(w => tr(WISHES[w])).join(', ') || t`Whole body`} onClick=${() => ui.stack('edit', { part: 'wish' })}/>
       <${Go} label=${t`Experience and strength`} value=${tr(LEVELS[p.level])} onClick=${() => ui.stack('edit', { part: 'level' })}/>
-      <${Go} label=${t`Training days`} value=${`${p.days.map(i => dayShort(addDays('2027-01-04', i))).join(', ')}. ${t`${p.minutes} minutes`}`} onClick=${() => ui.stack('edit', { part: 'week' })}/>
+      <${Go} label=${t`Training days`} value=${`${p.days.map(i => dayShort(addDays('2027-01-04', i))).join(', ')}. ${t`${p.minutes} minutes`}`} onClick=${() => ui.stack('days')}/>
       <${Go} label=${t`Equipment`} value=${tools.length ? tools.join(', ') : t`No equipment`} onClick=${() => ui.stack('edit', { part: 'gear' })}/>
-      ${hasWeights(gear) && html`<${Go} label=${t`Your weights`} value=${stockKg(gear.plates) ? t`${stockKg(gear.plates)} kg of plates` : t`Plates, bars and dumbbells`} onClick=${() => ui.stack('edit', { part: 'weights' })}/>`}</div>
+      ${hasWeights(gear) && html`<${Go} label=${t`Your weights`} value=${stockKg(gear.plates) ? t`${stockKg(gear.plates)} kg of plates` : t`Plates, bars and dumbbells`} onClick=${() => ui.stack('edit', { part: 'weights' })}/>`}
+      ${['barbell', 'ezbar', 'smith'].some(k => gear.have.includes(k)) && html`<${ColoursRow}/>`}</div>
 
     <h3>${t`Plan`}</h3>
     <div class="group"><${Go} label=${t`Change the plan`} value=${t`Swap exercises, see your sets per muscle and why the plan looks like this.`} onClick=${() => ui.stack('plan')}/>
@@ -62,7 +64,8 @@ export function ProfileSheet({ onClose }) {
 
     <h3>${t`Rest timer`}</h3>
     <div class="group pad">${[['restMain', t`Between heavy sets`, [120, 150, 180, 210]], ['restOther', t`Between other sets`, [60, 75, 90, 120]]].map(([k, name, opts]) => html`<div key=${k} class="stacked"><p>${name}</p><${Choice} label=${name} value=${settings[k]} options=${opts.map(o => [o, clock(o)])} onPick=${o => set(x => { x[k] = o; })}/></div>`)}
-      <${Switch} id="sound" label=${t`Beep when a rest or an interval ends`} note=${t`Your phone has to be unmuted.`} checked=${settings.sound} onChange=${v => set(x => { x.sound = v; })}/></div>
+      <${Switch} id="sound" label=${t`Sounds at the end of a rest`} note=${t`A beep for each of the last five seconds, then another sound when your set starts. Intervals work the same way. Your phone has to be unmuted.`} checked=${settings.sound} onChange=${v => { set(x => { x.sound = v; }); if (v) trySound(); }}/>
+      ${settings.sound && html`<div class="stacked"><p>${t`Which sound?`}</p><${Choice} label=${t`Which sound?`} value=${settings.tone} options=${[['chime', t`Chime`], ['wood', t`Wood`], ['beep', t`Beep`]]} onPick=${v => { set(x => { x.tone = v; }); readySound(); trySound(); }}/><p class="note">${t`Tap one to hear it.`}</p></div>`}</div>
 
     <h3>${t`App`}</h3>
     <div class="group pad"><div class="stacked"><p>${t`Language`}</p><${Choice} label=${t`Language`} value=${language()} options=${Object.entries(LANGS)} onPick=${async v => { set(x => { x.lang = v; }); await speak(); change(() => {}); }}/></div>
