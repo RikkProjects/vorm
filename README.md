@@ -13,6 +13,8 @@ A workout and food tracker that builds the plan around you: your body, your goal
 3. Scroll down, tap **Add to Home Screen**, make sure **Open as Web App** is on, and tap **Add**.
 4. Open Vorm from its icon. From now on use the icon, not Safari: the two keep separate data.
 
+Is there an empty strip under the menu? That is an iPhone bug with apps from the Home Screen. Vorm works around it, but an icon added before version 4 may need to be added again. **Save a backup first** (your profile, then Save a backup), delete the icon, add it again and restore the backup.
+
 ## What it does
 
 - **Profile and plan.** Six short questions, then a training week with exercises, sets, reps and weights that fit your answers. Change an answer later and Vorm offers a new plan. Several people can share one phone, each with their own profile.
@@ -44,6 +46,7 @@ There is no build step: the files here are the app.
 | How a sentence becomes a meal | `js/eat.js` |
 | Estonian and Russian texts | `js/lang/et.js`, `js/lang/ru.js` |
 | Colours and layout | `app.css` |
+| Pictures of the bar and the equipment | `tools/pictures` |
 
 After any change, raise `VERSION` by one in `sw.js` and push to `main`. GitHub updates the site in a minute or two, and the phone shows it the second time you open the app. A new file also goes into the list in `sw.js`.
 
@@ -53,7 +56,7 @@ Run it locally with `npm start`. `npm test` checks the training rules, 6,000 gen
 
 - **Food values:** USDA FNDDS 2019–2020 and National Nutrient Database SR28 (public domain), typical labels of Estonian products, and home recipes worked out from their ingredients.
 - **Packaged foods:** [Open Food Facts](https://world.openfoodfacts.org), Open Database License. The data comes from volunteers.
-- **Exercise drawings:** Everkinetic, CC BY-SA 4.0, restyled. **Muscle map:** Hicham El Abbassi, MIT. **Icons:** Lucide, ISC.
+- **Exercise drawings:** Everkinetic, CC BY-SA 4.0, restyled. **Muscle map:** Hicham El Abbassi, MIT. **Icons:** Lucide, ISC, and Phosphor, MIT. **Bar, plates and equipment:** made for Vorm in Blender.
 - **Fonts:** Archivo and Golos Text, SIL Open Font License (`fonts/`). **UI library:** Preact and htm (`vendor/LICENSES.txt`).
 
 Vorm is a training and food log, not medical advice.

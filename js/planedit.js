@@ -64,7 +64,7 @@ export function LibrarySheet({ onClose, onPick, without = [] }) {
   const ui = useUI(), s = useStore(), [all, setAll] = useState(false), have = owns(s.gear);
   const groups = Object.entries(Object.groupBy ? Object.groupBy(Object.keys(EX), id => PATTERNS[EX[id].p]) : Object.keys(EX).reduce((o, id) => { (o[PATTERNS[EX[id].p]] ??= []).push(id); return o; }, {}));
   const show = ids => ids.filter(id => !without.includes(id) && (all || canDo(EX[id], have)));
-  return html`<${Sheet} title=${onPick ? t`Add an exercise` : t`All exercises`} tall onClose=${onClose}>
+  return html`<${Sheet} title=${onPick ? t`Add an exercise` : t`All exercises`} tall steady onClose=${onClose}>
     <${Choice} label=${t`Show`} value=${all} options=${[[false, t`With my equipment`], [true, t`Everything`]]} onPick=${setAll}/>
     ${groups.map(([name, ids]) => show(ids).length > 0 && html`<div key=${name}><h3>${tr(name)}</h3><ul class="plan">${show(ids).map(id => html`<li key=${id}><button onClick=${() => { if (onPick) { onClose(); onPick(id); } else ui.stack('lift', { id }); }}><${Thumb} id=${id}/><span class="grow"><b>${tr(EX[id].name)}</b></span><${Icon} name=${onPick ? 'plus' : 'right'}/></button></li>`)}</ul></div>`)}<//>`;
 }

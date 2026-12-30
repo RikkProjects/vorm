@@ -9,8 +9,8 @@ import { addDays, monday, dayIndex } from './logic.js';
 import { LANGS, language, setLanguage, t, tr, fmt, kg as kgText, unit, dayName, dayLetter, dateText } from './i18n.js';
 import { useStore, change, readBackup, replaceAll, firstMonday, bodyWeight, today, profiles, removeProfile } from './store.js';
 import { useUI, Sheet, Choice, Cards, Switch, Stepper } from './ui.js';
-import { Icon, LoadedBar, PlateFace, Thumb } from './graphics.js';
-import { GearArt } from './gear-art.js';
+import { Icon, GearArt, Thumb } from './graphics.js';
+import { LoadedBar, PlateFace } from './bar.js';
 
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays('2027-01-04', i));      // any Monday to Sunday, for day names
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -146,7 +146,7 @@ export function Setup() {
   };
 
   if (at === 0) return html`<main class="setup hello" ref=${box}>
-    <div class="hello-bar"><${LoadedBar} list=${[25, 20, 15, 10, 5]} radius=${66} label=""/></div>
+    <div class="hello-bar"><${LoadedBar} list=${[25, 20, 15, 10, 5]}/></div>
     <h1>${s.look ? t`Vorm now builds the plan around you` : t`A plan built around you`}</h1>
     <p class="lead">${s.look ? t`Your gym, weights and history came along. Check a few answers and your plan is ready.` : t`Answer a few questions, tick what you have to train with, and get your workouts, weights and food worked out.`}</p>
     <div class="grow"/>

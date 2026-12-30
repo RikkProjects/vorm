@@ -3,7 +3,7 @@ import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/pr
 import { load, flush, today, keepStorage, isDemo, useStore } from './store.js';
 import { t } from './i18n.js';
 import { UI, Toast, NumberSheet } from './ui.js';
-import { Icon, Defs, loadArt } from './graphics.js';
+import { Icon, loadArt } from './graphics.js';
 import { Setup, KnownSheet, EditSheet, ReplanSheet } from './setup.js';
 import { Today } from './today.js';
 import { Train, FinishSheet, RestBar } from './train.js';
@@ -76,7 +76,6 @@ function App({ hello }) {
   const Screen = TABS[tab][1], setup = !s.ready || s.look, busy = sheets.length > 0;
   const toaster = toast && html`<${Toast} key=${toast.key} toast=${toast} onDone=${() => setToast(null)}/>`;
   return html`<${UI.Provider} value=${ui}>
-    <${Defs}/>
     <div class="cap"/>
     ${setup ? html`<div class="full" inert=${busy}><${Banner}/><${Setup}/></div><div class="dock">${!busy && toaster}</div>` : html`
     <main ref=${page} key=${tab} class=${`page ${tab}`} inert=${busy}><${Banner}/><${Screen}/></main>
@@ -94,9 +93,17 @@ function followKeyboard(app) {
   if (!v) return;
   const fit = () => {
     const open = innerHeight - v.height > 120 && v.scale === 1;
+    app.classList.toggle('typing', open);
     Object.assign(app.style, open ? { height: `${v.height}px`, top: `${v.offsetTop}px`, bottom: 'auto' } : { height: '', top: '', bottom: '' });
   };
-  v.addEventListener('resize', fit); v.addEventListener('scroll', fit);
+  v.addEventListener('resize', fit); v.addEventListener('scroll', fit); addEventListener('focusout', () => setTimeout(fit, 400));
+}
+
+// app.css asks iOS to stretch the app to the bottom of the screen. If it stays short anyway, the home bar is below the app too,
+// so the menu doesn't have to keep room for it.
+function reachBottom() {
+  const fit = () => { const gap = screen.height - innerHeight, cap = document.querySelector('.cap')?.offsetHeight ?? 0; document.documentElement.classList.toggle('short', cap > 20 && innerHeight > innerWidth && gap > 20 && gap < 90); if (scrollY) scrollTo(0, 0); };
+  addEventListener('resize', fit); fit(); setTimeout(fit, 1500);
 }
 
 const start = async () => {
@@ -107,7 +114,7 @@ const start = async () => {
   const hello = demo ? null : await comeBack().catch(() => 'failed');
   const app = document.getElementById('app');
   render(html`<${App} hello=${hello}/>`, app);
-  followKeyboard(app);
+  followKeyboard(app); reachBottom();
   if (!demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 };
 start();

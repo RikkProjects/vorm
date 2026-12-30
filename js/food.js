@@ -126,7 +126,7 @@ export function AddFoodSheet({ date, meal, onClose }) {
   const Missed = () => heard.missed.length > 0 && html`<div class="between missed"><p class="note">${t`Not in the list: ${heard.missed.join(', ')}.`}</p><button class="text-btn" onClick=${() => newFood({ name: heard.missed[0] })}>${t`Add it`}</button></div><${Packs} text=${heard.missed[0]}/>`;
   const found = q.trim() && !heard.sentence ? find(q, s.foods).slice(0, 60) : null;
 
-  return html`<${Sheet} title=${ADD_TO[to]()} tall onClose=${onClose} foot=${heard.sentence && some.length > 0 && html`<button class="btn" onClick=${add}>${some.some(x => x.meal && x.meal !== to) ? t`Add all` : ADD_TO[to]()}</button>`}>
+  return html`<${Sheet} title=${ADD_TO[to]()} tall steady onClose=${onClose} foot=${heard.sentence && some.length > 0 && html`<button class="btn" onClick=${add}>${some.some(x => x.meal && x.meal !== to) ? t`Add all` : ADD_TO[to]()}</button>`}>
     <label class="find" for="food-search"><${Icon} name="search"/><textarea id="food-search" ref=${box} rows="1" aria-label=${t`Search, or write what you ate`} placeholder=${t`Search, or write what you ate`} autocomplete="off" autocorrect="off" enterkeyhint="done" value=${q} onInput=${e => type(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }}/>
       ${q ? html`<button class="icon-btn" aria-label=${t`Clear`} onClick=${() => { type(''); box.current?.focus(); }}><${Icon} name="close"/></button>` : html`<button class="icon-btn" aria-label=${t`Scan a barcode`} onClick=${() => ui.stack('scan', { onCode: code => online('', code) })}><${Icon} name="barcode"/></button>`}</label>
     <${Choice} label=${t`Meal`} value=${to} options=${MEALS.map(m => [m, SHORT[m]()])} onPick=${setTo}/>

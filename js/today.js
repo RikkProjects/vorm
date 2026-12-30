@@ -8,7 +8,8 @@ import { WEEKS, weekOf, walkMinutes, dayIndex, monday, addDays, diffDays, readyD
 import { t, tr, fmt, kg as kgText, unit, parse, dayName, dayLetter, dateText } from './i18n.js';
 import { useStore, dayOf, editDay, change, bodyWeight } from './store.js';
 import { useUI, Meter } from './ui.js';
-import { Icon, LoadedBar, BodyMap, Figure, Ring, Thumb, hasArt } from './graphics.js';
+import { Icon, BodyMap, Figure, Ring, Thumb, hasArt } from './graphics.js';
+import { LoadedBar } from './bar.js';
 import { startLifting, startCardio, logCardio, barOf, perText, paceText, RecordRows } from './train.js';
 import { pasteHealth } from './health.js';
 import { AskFood } from './food.js';
@@ -33,7 +34,7 @@ export function Today() {
   } else if (!week) {
     const n = diffDays(date, settings.startDate);
     hero = html`<section class="panel hero"><h2>${n === 1 ? t`Your plan starts tomorrow` : t`Your plan starts on ${dateText(settings.startDate)}`}</h2><p>${t`You can log food and weight already.`}</p>
-      <div class="hero-bar"><${LoadedBar} list=${[20, 15, 10, 5]} radius=${62} label=${t`A loaded bar`}/></div>
+      <div class="hero-bar"><${LoadedBar} list=${[20, 15, 10, 5]} label=${t`A loaded bar`}/></div>
       <button class="btn quiet" onClick=${() => { const old = settings.startDate; change(x => { x.settings.startDate = mon; }); ui.toast(t`This is week 1 now`, () => change(x => { x.settings.startDate = old; })); }}>${t`Start this week instead`}</button></section>`;
   } else if (lifted) {
     const records = recordsIn(lifted, s.sessions.filter(x => x.date < date)), works = muscleSets([lifted]), most = Math.max(...Object.values(works), 1), moved = Math.round(volume(lifted));
@@ -43,7 +44,7 @@ export function Today() {
   } else if (lift) {
     const items = readyDay(s, di, week, date), first = items.find(i => usesBar(i.id)) ?? items[0], { kg } = first.plan[0], list = barOf(first.id, first.plan, s.gear)?.at(kg), name = tr(EX[first.id].name);
     hero = html`<section class="panel hero"><h2>${workoutName(D.name)}</h2><p>${week.easy ? t`Easy week: same weights, fewer sets, more food.` : t`${items.length} exercises, about ${minutesFor(D.items, settings)} min`}</p>
-      ${list ? html`<div class="hero-bar"><${LoadedBar} list=${list} radius=${64} label=${`${name}, ${kgText(kg)}. ${sideText(list)}`}/></div><p class="hero-load"><b>${name} ${kgText(kg)}</b><span>${sideText(list)}</span></p>`
+      ${list ? html`<div class="hero-bar"><${LoadedBar} list=${list} kind=${EX[first.id].kind} label=${`${name}, ${kgText(kg)}. ${sideText(list)}`}/></div><p class="hero-load"><b>${name} ${kgText(kg)}</b><span>${sideText(list)}</span></p>`
         : html`<div class="hero-fig">${hasArt(first.id) ? html`<${Figure} id=${first.id}/>` : html`<${BodyMap} crop works=${EX[first.id].works} label=${name}/>`}</div><p class="hero-load"><b>${name}</b><span>${perText(first.id, first.plan)}</span></p>`}
       <button class="btn" onClick=${() => go(di)}>${t`Start workout`}</button>
       <ul class="then">${items.filter(i => i !== first).map(i => html`<li key=${i.id}><span>${tr(EX[i.id].name)}</span><span class="num">${planText(i.id, i.plan)}</span></li>`)}</ul></section>`;

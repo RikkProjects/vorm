@@ -174,7 +174,7 @@ export function MusicSheet({ onClose }) {
       <p class="note">${t`You need Spotify Premium and a free Client ID. Spotify gives those to people, not to small apps, so you make your own. It takes about two minutes.`}</p>
       <ol class="how">
         <li>${t`Open the Spotify developer page, sign in and tap Create app. Name it Vorm.`}<a class="copy" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener"><code>developer.spotify.com/dashboard</code><${Icon} name="leave"/></a></li>
-        <li>${t`Paste this as the Redirect URI and save. If it asks which API you use, choose Web API.`}<button class="copy" aria-label=${t`Copy`} onClick=${copy}><code>${HOME()}</code><${Icon} name=${copied ? 'check' : 'copy'}/></button></li>
+        <li>${t`Paste this as the Redirect URI. Any short description will do. Accept the terms and save.`}<button class="copy" aria-label=${t`Copy`} onClick=${copy}><code>${HOME()}</code><${Icon} name=${copied ? 'check' : 'copy'}/></button></li>
         <li>${t`Copy the Client ID it shows and paste it here.`}<input class="plain-field" id="client-id" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID" value=${id} onInput=${e => setId(e.target.value)}/></li>
         <li>${t`Tap Connect Spotify and agree. Spotify asks again every six months.`}</li>
       </ol>

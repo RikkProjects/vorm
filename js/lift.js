@@ -9,7 +9,8 @@ import { goalReps, nextSets, setsText } from './logic.js';
 import { t, tr, fmt, kg as kgText, unit, dateText, dateShort, dayShort, and, low } from './i18n.js';
 import { useStore, change } from './store.js';
 import { useUI, Sheet, Switch, Choice } from './ui.js';
-import { Icon, LoadedBar, PlateFace, MiniPlates, BodyMap, Figure, TrendChart } from './graphics.js';
+import { Icon, MiniPlates, BodyMap, Figure, TrendChart } from './graphics.js';
+import { LoadedBar, PlateFace } from './bar.js';
 import { barOf, perText } from './train.js';
 
 /* ---------- build the bar: tap plates on and off ---------- */
@@ -28,7 +29,7 @@ export function LoadSheet({ title = t`Plate calculator`, id, kg, first, onSave, 
   const take = () => setList(l => l.slice(0, -1));
   return html`<${Sheet} title=${title} onClose=${onClose} foot=${onSave && html`<button class="btn" onClick=${() => { onSave(total, all); onClose(); }}>${t`Use ${total} kg`}</button>`}>
     ${!id && mine.length > 1 && html`<${Choice} label=${t`Bar`} value=${which} options=${mine.map(([k, g]) => [k, `${tr(GEAR[g])}, ${kgText(gear[k])}`])} onPick=${v => { setWhich(v); setList([]); }}/>`}
-    <div class="well"><${LoadedBar} list=${list} radius=${60} label=${`${kgText(total)}. ${sideText(list)}`} onTake=${take}/></div>
+    <div class="well"><${LoadedBar} list=${list} kind=${EX[like].kind} label=${`${kgText(total)}. ${sideText(list)}`} onTake=${take}/></div>
     <div class="dialer">
       <button class="icon-btn solid big" aria-label=${t`Lighter`} disabled=${stepDown(total, loads) == null} onClick=${() => go(stepDown(total, loads))}><${Icon} name="minus"/></button>
       <p aria-live="polite"><b>${fmt(total)}</b> ${tr('kg')}<small>${sideText(list)}</small></p>

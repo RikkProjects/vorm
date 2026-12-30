@@ -39,7 +39,7 @@ test('numbers and words agree', async () => {
 test('the offline copy has every file, and nothing that is gone', () => {
   const sw = fs.readFileSync(new URL('sw.js', root), 'utf8'), files = [...sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
   for (const f of files) assert.ok(fs.existsSync(new URL(f, root)), `${f} is gone`);
-  for (const [dir, end] of [['js/', '.js'], ['js/lang/', '.js'], ['fonts/', '.woff2'], ['icons/', '.png'], ['vendor/', '.js']]) for (const f of fs.readdirSync(new URL(dir, root))) if (f.endsWith(end)) assert.ok(files.includes(dir + f), `${dir}${f} is not in sw.js`);
+  for (const [dir, end] of [['js/', '.js'], ['js/lang/', '.js'], ['fonts/', '.woff2'], ['icons/', '.png'], ['vendor/', '.js'], ['img/', '.webp'], ['img/gear/', '.webp']]) for (const f of fs.readdirSync(new URL(dir, root))) if (f.endsWith(end)) assert.ok(files.includes(dir + f), `${dir}${f} is not in sw.js`);
 });
 
 const old = {                                               // what version 1 saved

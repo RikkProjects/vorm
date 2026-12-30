@@ -8,7 +8,8 @@ import { WEEKS, EASY_WEEK, TEST_WEEK, weekOf, walkMinutes, dayIndex, monday, add
 import { t, tr, fmt, kg as kgText, unit, dayName, dayShort, dateText } from './i18n.js';
 import { useStore, change, get, newId } from './store.js';
 import { useUI, Sheet, Switch, Choice, useTick, useAwake, readySound, beep, tick } from './ui.js';
-import { Icon, LoadedBar, MiniPlates, BodyMap, Thumb } from './graphics.js';
+import { Icon, MiniPlates, BodyMap, Thumb } from './graphics.js';
+import { LoadedBar } from './bar.js';
 import { MusicButton, MusicRow } from './music.js';
 
 /* ---------- starting and saving ---------- */
@@ -107,7 +108,7 @@ function Exercise({ item, index, s }) {
   return html`<li class="ex open" id=${`ex-${index}`}>
     <div class="ex-head"><button class="ex-title" onClick=${() => ui.open('lift', { id: item.id })}><${Thumb} id=${item.id} disc=${bar?.at(item.sets[0].kg)[0]}/><span class="grow"><b>${name}</b><small>${perText(item.id, item.sets)}</small></span><${Icon} name="info"/></button></div>
     ${settings.notes[item.id] && html`<button class="pin" onClick=${() => ui.open('note', { id: item.id })}><${Icon} name="note"/><span>${settings.notes[item.id]}</span></button>`}
-    ${bar && html`<div class="rack"><${LoadedBar} list=${plates} radius=${56} label=${`${kgText(load)}. ${sideText(plates)}`}/>
+    ${bar && html`<div class="rack"><${LoadedBar} list=${plates} kind=${EX[item.id].kind} label=${`${kgText(load)}. ${sideText(plates)}`}/>
       <p class="rack-text"><span><b>${fmt(load)}</b> ${tr('kg')}</span><small>${sideText(plates)}${move && html`<br/><em>${move}</em>`}</small></p></div>`}
 
     <div class="table" role="table" aria-label=${t`Sets for ${name}`}>
@@ -262,7 +263,7 @@ export function Train() {
     <h2 class="section">${t`Tools`}</h2>
     <div class="group"><button class="row" onClick=${() => { startLifting(null, false, date); ui.go('train'); }}><${Icon} name="plus"/><span class="grow"><b>${t`Empty workout`}</b><small>${t`Pick the exercises yourself.`}</small></span><${Icon} name="right"/></button>
       ${['barbell', 'ezbar', 'smith'].some(x => gear.have.includes(x)) && html`<button class="row" onClick=${() => ui.open('load')}><${Icon} name="plates"/><span class="grow"><b>${t`Plate calculator`}</b><small>${t`Tap plates on and off the bar.`}</small></span><${Icon} name="right"/></button>`}
-      <button class="row" onClick=${() => ui.open('library')}><${Icon} name="train"/><span class="grow"><b>${t`All exercises`}</b><small>${t`How to do them, records and history.`}</small></span><${Icon} name="right"/></button></div>`;
+      <button class="row" onClick=${() => ui.open('library')}><${Icon} name="list"/><span class="grow"><b>${t`All exercises`}</b><small>${t`How to do them, records and history.`}</small></span><${Icon} name="right"/></button></div>`;
 }
 
 /* ---------- rest timer, shown above the tab bar on every screen ---------- */
