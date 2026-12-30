@@ -156,7 +156,7 @@ export function MusicSheet({ onClose }) {
     ui.toast(code && state && await finish(code, state) ? t`Spotify is connected` : t`That didn't work. Tap Connect again.`);
   };
   const App = ({ app, note }) => html`<button class="row" aria-pressed=${m.app === app} onClick=${() => save({ app, on: true })}><span class="grow"><b>${nameOf(app)}</b>${note && html`<small>${note}</small>`}</span><i class="mark">${m.app === app && html`<${Icon} name="check"/>`}</i></button>`;
-  const Apps = () => html`<div class="group"><${App} app="spotify" note=${t`Song, pause, skip and playlists right here`}/>${Object.keys(APPS).slice(1).map(app => html`<${App} key=${app} app=${app} note=${app === 'apple' ? t`One tap to the app, one tap back` : null}/>`)}</div>`;
+  const Apps = () => html`<div class="group"><${App} app="spotify" note=${t`Pause, skip and choose playlists right here`}/>${Object.keys(APPS).slice(1).map(app => html`<${App} key=${app} app=${app} note=${app === 'apple' ? t`Opens the app, and one tap brings you back` : null}/>`)}</div>`;
 
   if (linked) return html`<${Sheet} title="Spotify" tall onClose=${onClose}>
     ${m.trouble && html`<p class="note error" role="alert">${m.trouble}</p>`}
@@ -168,10 +168,10 @@ export function MusicSheet({ onClose }) {
   <//>`;
 
   return html`<${Sheet} title=${t`Music while you train`} tall onClose=${onClose} foot=${m.app === 'spotify' ? html`<button class="btn" disabled=${!good || isDemo()} onClick=${() => connect(id.trim())}>${t`Connect Spotify`}</button>` : m.app && html`<button class="btn" onClick=${onClose}>${t`Done##button`}</button>`}>
-    <p class="note">${t`A slim row on top of your workout, folded away with the note button. Which app do you use?`}</p>
+    <p class="note">${t`Control your music right from your workout. The note button shows and hides the controls. Which app do you use?`}</p>
     <${Apps}/>
     ${m.app === 'spotify' && html`<h3>${t`Connect it once`}</h3>
-      <p class="note">${t`You need Spotify Premium and a free Client ID. Spotify gives those to people, not to small apps, so you make your own. It takes about two minutes.`}</p>
+      <p class="note">${t`You need Spotify Premium and a Client ID. That is a free code you create on Spotify's page for developers. It takes about two minutes, and the code stays on this phone.`}</p>
       <ol class="how">
         <li>${t`Open the Spotify developer page, sign in and tap Create app. Name it Vorm.`}<a class="copy" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener"><code>developer.spotify.com/dashboard</code><${Icon} name="leave"/></a></li>
         <li>${t`Paste this as the Redirect URI. Any short description will do. Accept the terms and save.`}<button class="copy" aria-label=${t`Copy`} onClick=${copy}><code>${HOME()}</code><${Icon} name=${copied ? 'check' : 'copy'}/></button></li>
@@ -179,7 +179,7 @@ export function MusicSheet({ onClose }) {
         <li>${t`Tap Connect Spotify and agree. Spotify asks again every six months.`}</li>
       </ol>
       ${read(LOGIN) && !isDemo() && html`<div class="between missed"><p class="note">${t`Did Spotify show you a code?`}</p><button class="text-btn" onClick=${paste}>${t`Paste the code`}</button></div>`}`}
-    ${m.app && html`<div class="group more"><button class="row slim danger" onClick=${() => { save({ ...EMPTY }); onClose(); }}><span class="grow">${t`No music in Vorm`}</span></button></div>`}
+    ${m.app && html`<div class="group more"><button class="row slim danger" onClick=${() => { save({ ...EMPTY }); onClose(); }}><span class="grow">${t`Remove music from Vorm`}</span></button></div>`}
   <//>`;
 }
 
@@ -187,7 +187,7 @@ export function MusicSheet({ onClose }) {
 export function MusicCodeSheet({ code, onClose }) {
   const [copied, setCopied] = useState(false), [c, state] = code.split(' ');
   return html`<${Sheet} title=${t`Almost connected`} onClose=${onClose}>
-    <p class="note">${t`Spotify brought you to Safari, and the app on your Home Screen has to know. Send it there, or copy the code and paste it under Music in the app.`}</p>
+    <p class="note">${t`Spotify opened Safari, but the app on your Home Screen still needs the code. Open Vorm with the button, or copy the code and paste it in the app under Music.`}</p>
     <a class="btn" href=${`webapp://${location.host}${location.pathname}?${new URLSearchParams({ code: c, state })}`}>${t`Open Vorm`}</a>
     <button class="btn quiet" onClick=${async () => { try { await navigator.clipboard.writeText(code); setCopied(true); } catch { /* no clipboard */ } }}>${copied ? t`Copied` : t`Copy the code`}</button>
   <//>`;

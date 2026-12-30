@@ -4,8 +4,8 @@ import { EX } from './exercises.js';
 import { itemFor, workoutName, cardioName, minutesFor } from './coach.js';
 import { loadsFor, usesBar, barWeight, ladder, stepUp, sideText, changeText } from './loads.js';
 import { isRecord, recordsIn, bestMax } from './strength.js';
-import { WEEKS, EASY_WEEK, TEST_WEEK, weekOf, walkMinutes, dayIndex, monday, addDays, ready, readyDay, nextSets, goalReps, repsAt, planText, setsText, eachText, handText, countSets, volume, muscleSets, clock } from './logic.js';
-import { t, tr, fmt, kg as kgText, unit, dayName, dayShort, dateText } from './i18n.js';
+import { WEEKS, EASY_WEEK, TEST_WEEK, weekOf, cardioOf, partsOf, dayIndex, monday, addDays, ready, readyDay, nextSets, goalReps, repsAt, planText, setsText, eachText, handText, countSets, volume, muscleSets, clock } from './logic.js';
+import { t, tr, fmt, kg as kgText, unit, low, dayName, dayShort, dateText } from './i18n.js';
 import { useStore, change, get, newId } from './store.js';
 import { useUI, Sheet, Switch, Choice, useTick, useAwake, readySound, beep, tick } from './ui.js';
 import { Icon, MiniPlates, BodyMap, Thumb } from './graphics.js';
@@ -38,10 +38,11 @@ function swapLift(ui, index, id) {
   ui.toast(inPlan ? t`Swapped for today` : t`Swapped`, inPlan ? () => change(s => { s.plan.week[draft.day].items[spot] = itemFor(id, s, role); }) : null, t`Change my plan too`);
 }
 
-export const startCardio = date => change(s => { s.draft = { id: newId(), type: 'walk', kind: s.plan.cardio, date, start: Date.now() }; });
-export function logCardio(ui, mins, date) {
+// cardio: what cardioOf worked out for the day.
+export function startCardio(date, { kind, rounds }) { readySound(); change(s => { s.draft = { id: newId(), type: 'walk', kind, date, start: Date.now(), ...(rounds ? { rounds } : {}) }; }); }
+export function logCardio(ui, { kind, rounds, mins }, date) {
   const id = newId();
-  change(s => { s.sessions.push({ id, type: 'walk', kind: s.plan.cardio, date, start: Date.now(), mins }); });
+  change(s => { s.sessions.push({ id, type: 'walk', kind, date, start: Date.now(), mins, ...(rounds ? { hard: true } : {}) }); });
   ui.toast(t`${mins} minutes logged`, () => change(s => { s.sessions = s.sessions.filter(x => x.id !== id); }));
 }
 
@@ -126,7 +127,7 @@ function Exercise({ item, index, s }) {
         const up = x.goal && !timed && L.kind !== 'body' && stepUp(x.kg, loads);
         if (now?.set === i) return html`<div key=${i} class="t-row now big" role="row">
           <span role="cell" class="n">${i + 1}</span>
-          <span role="cell" class="now-text">${item.test ? t`As many clean reps as you can` : html`${p ? html`${t`Last time`} <b>${prev}</b>` : t`First time`}${up ? html`<br/>${t`At ${x.goal} reps this set moves to ${up} kg`}` : ''}`}</span>
+          <span role="cell" class="now-text">${item.test ? t`As many clean reps as you can` : html`${p ? html`${t`Last time`} <b>${prev}</b>` : t`First time`}${up ? html`<br/>${t`Do ${x.goal} reps, and this set goes up to ${up} kg`}` : ''}`}</span>
           <div class="now-ctl" role="cell">
             ${!fixed && html`<button class="field" aria-label=${x.kg ? t`Weight ${x.kg} kg, change` : t`Body weight, change`} onClick=${() => askKg(i)}><b>${weightOf(x.kg)}</b><small>${x.kg ? tr('kg') : t`weight`}</small></button>`}
             <div class="step"><button aria-label=${timed ? t`5 seconds less` : t`One rep less`} onClick=${() => setReps(i, x.r - (timed ? 5 : 1))}><${Icon} name="minus"/></button>
@@ -145,7 +146,7 @@ function Exercise({ item, index, s }) {
       <button class="text-btn" disabled=${item.sets.length < 2 || item.sets.at(-1).done} onClick=${() => edit(it => { it.sets.pop(); })}>${t`Remove a set`}</button>
       <button class="text-btn" disabled=${begun} onClick=${swap}>${t`Swap`}</button></div>`}
 
-    ${all && !item.test && !timed && html`<div class="ask"><p><b>${t`How many more could you have done on the last set?`}</b><small>${t`This decides how fast the weight goes up.`}</small></p>
+    ${all && !item.test && !timed && html`<div class="ask"><p><b>${t`How many more reps could you have done in the last set?`}</b><small>${t`Vorm uses this to choose your next weight.`}</small></p>
       <${Choice} label=${t`Reps left`} value=${item.left} options=${[[0, t`None`], [1, '1'], [2, '2'], [3, '3'], [4, '4+']]} onPick=${n => edit(it => { it.left = it.left === n ? null : n; })}/></div>`}
     ${!all && item.text && html`<p class="why">${item.text}</p>`}
     ${all && (next > -1 ? html`<button class="btn" onClick=${() => openLift(next)}>${t`Next: ${tr(EX[d.items[next].id].name)}`}</button>` : html`<button class="btn" onClick=${() => ui.open('finish')}>${t`Finish workout`}</button>`)}
@@ -186,17 +187,17 @@ export function FinishSheet({ onClose }) {
   const ui = useUI(), s = useStore(), d = s.draft;
   if (d?.type !== 'lift') return null;
   const session = toSession(d), n = countSets(session), planned = d.items.reduce((m, i) => m + i.sets.length, 0), after = { ...s, sessions: [...s.sessions, session] }, records = recordsIn(session, s.sessions), moved = Math.round(volume(session));
-  const leave = () => { const old = structuredClone(d); change(x => { x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout thrown away`, () => change(x => { x.draft ??= old; })); };
-  if (!n) return html`<${Sheet} title=${t`Nothing logged yet`} onClose=${onClose}><p>${t`Tap the check mark after each set. If you started this by mistake, throw it away.`}</p><div class="pair"><button class="btn quiet" onClick=${leave}>${t`Throw away`}</button><button class="btn" onClick=${onClose}>${t`Keep going`}</button></div><//>`;
+  const leave = () => { const old = structuredClone(d); change(x => { x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout discarded`, () => change(x => { x.draft ??= old; })); };
+  if (!n) return html`<${Sheet} title=${t`Nothing logged yet`} onClose=${onClose}><p>${t`Tap the check mark after each set. If you started this workout by mistake, discard it.`}</p><div class="pair"><button class="btn quiet" onClick=${leave}>${t`Discard`}</button><button class="btn" onClick=${onClose}>${t`Keep going`}</button></div><//>`;
   const save = () => { change(x => { x.sessions.push(session); x.draft = null; }); onClose(); ui.go('today'); ui.toast(t`Workout saved`); };
   const works = muscleSets([session]), most = Math.max(...Object.values(works), 1);
-  return html`<${Sheet} title=${n < planned ? t`Finish early?` : t`Workout done`} tall read onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${leave}>${t`Throw away`}</button><button class="btn" onClick=${save}>${t`Save workout`}</button></div>`}>
-    <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(session.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${n < planned ? t`${n} of ${planned}` : fmt(n)}</b></div>${moved > 0 && html`<div><small>${t`Total moved`}</small><b>${kgText(moved)}</b></div>`}</div>
+  return html`<${Sheet} title=${n < planned ? t`Finish early?` : t`Workout done`} tall read onClose=${onClose} foot=${html`<div class="pair"><button class="btn quiet" onClick=${leave}>${t`Discard`}</button><button class="btn" onClick=${save}>${t`Save workout`}</button></div>`}>
+    <div class="tiles three"><div><small>${t`Time`}</small><b>${unit(session.mins, 'min')}</b></div><div><small>${t`Sets`}</small><b>${n < planned ? t`${n} of ${planned}` : fmt(n)}</b></div>${moved > 0 && html`<div><small>${t`Total lifted`}</small><b>${kgText(moved)}</b></div>`}</div>
     ${records.length > 0 && html`<h3>${t`New records`}</h3><${RecordRows} records=${records}/>`}
     <h3>${t`Next time`}</h3>
     <div class="group">${d.items.filter(i => session.lifts[i.id]).map(i => {
       const l = session.lifts[i.id], plan = l.test || d.easy ? null : nextSets({ id: i.id, role: i.role, lo: i.lo, hi: i.hi, sets: l.sets.length }, after);
-      return html`<div class="row" key=${i.id}><${Thumb} id=${i.id}/><span class="grow"><b>${tr(EX[i.id].name)}</b><small>${l.test ? t`${l.sets[0].r} reps at ${l.sets[0].kg} kg puts your one-rep max near ${Math.round(bestMax(session, i.id))} kg.` : plan ? plan.text : t`Easy week, so nothing changes.`}</small></span>
+      return html`<div class="row" key=${i.id}><${Thumb} id=${i.id}/><span class="grow"><b>${tr(EX[i.id].name)}</b><small>${l.test ? t`${l.sets[0].r} reps with ${l.sets[0].kg} kg means you could probably lift about ${Math.round(bestMax(session, i.id))} kg once.` : plan ? plan.text : t`Easy week, so nothing changes.`}</small></span>
         ${plan && plan.sets[0].kg > 0 && html`<span class="num right"><b>${fmt(plan.sets[0].kg)}</b><small>${tr('kg')}</small></span>`}</div>`;
     })}</div>
     <h3>${t`What you trained`}</h3>
@@ -206,23 +207,49 @@ export function FinishSheet({ onClose }) {
 
 /* ---------- cardio ---------- */
 
-export const paceText = kind => (kind === 'bike' ? t`Ride at a pace where you can talk, but not sing.` : kind === 'row' ? t`Row at a pace where you can talk, but not sing.` : t`Walk at 5 to 6 km/h, a pace where you can talk, but not sing. Keep your hands off the rails.`);
+// What to do and how hard, in a sentence or two.
+export const paceText = ({ kind, rounds }) => (rounds ? `${kind === 'bike' || kind === 'row' ? '' : `${t`Run, or walk fast uphill.`} `}${t`Hard means you can only say a few words. Easy means slow enough to catch your breath.`}`
+  : { bike: t`Ride at a pace where you can talk, but not sing.`, row: t`Row at a pace where you can talk, but not sing.`, run: t`Run slowly enough to talk in full sentences. Walk in between when you need to.` }[kind] ?? t`Walk at 5 to 6 km/h, a pace where you can talk, but not sing. On a treadmill, don't hold on to the rails.`);
+export const roundsText = r => t`${r.rounds} rounds: ${r.hard} min hard, ${r.easy} min easy`;
+
+// Ends the timer. The minutes are the ones you really did.
+function useStop(d) {
+  const ui = useUI();
+  return keep => {
+    const old = structuredClone(d), mins = Math.max(1, Math.round((Date.now() - d.start) / 6e4));
+    change(x => { if (keep) x.sessions.push({ id: d.id, type: 'walk', kind: d.kind, date: d.date, start: d.start, mins, ...(d.rounds ? { hard: true } : {}) }); x.draft = null; });
+    ui.go('today'); ui.toast(keep ? t`Cardio saved` : t`Cardio discarded`, keep ? null : () => change(x => { x.draft ??= old; }));
+  };
+}
+const StopButtons = ({ stop }) => html`<div class="pair"><button class="btn quiet" onClick=${() => stop(false)}>${t`Discard`}</button><button class="btn" onClick=${() => stop(true)}>${t`Finish`}</button></div>`;
 
 function Cardio({ s }) {
-  const ui = useUI(), d = s.draft, name = cardioName(d.kind);
+  const d = s.draft, name = cardioName(d.kind, d.rounds), stop = useStop(d);
   useTick(1000); useAwake(true);
-  const secs = Math.max(0, Math.floor((Date.now() - d.start) / 1000)), goal = walkMinutes(weekOf(s.settings.startDate, d.date)?.n ?? 1);
-  const stop = keep => {
-    const old = structuredClone(d);
-    change(x => { if (keep) x.sessions.push({ id: d.id, type: 'walk', kind: d.kind, date: d.date, start: d.start, mins: Math.max(1, Math.round(secs / 60)) }); x.draft = null; });
-    ui.go('today'); ui.toast(keep ? t`Cardio saved` : t`Cardio thrown away`, keep ? null : () => change(x => { x.draft ??= old; }));
-  };
+  const secs = Math.max(0, Math.floor((Date.now() - d.start) / 1000)), { mins: goal } = cardioOf(s, weekOf(s.settings.startDate, d.date));
   return html`<div class="page-head"><h1>${name}</h1><${MusicButton}/></div>
     <${MusicRow}/>
-    <section class="panel walk"><p class="timer num" role="timer">${clock(secs)}</p>
+    ${d.rounds ? html`<${Rounds} d=${d} secs=${secs + (d.skip ?? 0)} stop=${stop}/>` : html`<section class="panel walk"><p class="timer num" role="timer">${clock(secs)}</p>
       <div class="track" role="progressbar" aria-label=${name} aria-valuenow=${Math.floor(secs / 60)} aria-valuemin="0" aria-valuemax=${goal}><i style=${{ width: `${Math.min(100, secs / goal / 0.6)}%` }}/></div>
-      <p class="note mid">${secs / 60 >= goal ? t`You reached ${goal} minutes.` : t`The target is ${goal} minutes.`} ${paceText(d.kind)}</p>
-      <div class="pair"><button class="btn quiet" onClick=${() => stop(false)}>${t`Throw away`}</button><button class="btn" onClick=${() => stop(true)}>${t`Finish`}</button></div></section>`;
+      <p class="note mid">${secs / 60 >= goal ? t`You reached ${goal} minutes.` : t`The target is ${goal} minutes.`} ${paceText(d)}</p><${StopButtons} stop=${stop}/></section>`}`;
+}
+
+// Intervals: counts down the part you are in and beeps when the next one starts.
+function Rounds({ d, secs, stop }) {
+  const parts = partsOf(d.rounds), rang = useRef(null);
+  let at = 0, before = 0;
+  while (at < parts.length && secs >= before + parts[at].secs) before += parts[at++].secs;
+  useEffect(() => { if (rang.current != null && rang.current !== at) beep(); rang.current = at; }, [at]);
+  const part = parts[at], left = part ? before + part.secs - secs : 0, next = parts[at + 1];
+  const name = { warm: t`Warm-up`, hard: t`Hard`, easy: t`Easy`, cool: t`Cool-down` };
+  const say = { warm: t`Start slowly and get a little faster.`, hard: t`Go hard. You should only be able to say a few words.`, easy: t`Slow down and catch your breath.`, cool: t`Slow down until your breathing is calm.` };
+  return html`<section class="panel walk rounds">
+    <p class=${`part${part?.kind === 'hard' ? ' hard' : ''}`} aria-live="polite"><b>${part ? name[part.kind] : t`All rounds done`}</b>${part?.n && html`<span>${t`Round ${part.n} of ${d.rounds.rounds}`}</span>`}</p>
+    <p class="timer num" role="timer">${clock(part ? left : Math.floor((Date.now() - d.start) / 1000))}</p>
+    <div class="laps" role="img" aria-label=${roundsText(d.rounds)}>${parts.map((p, i) => html`<i key=${i} class=${p.kind} style=${{ flexGrow: p.secs }}><i style=${{ width: `${i < at ? 100 : i > at ? 0 : (1 - left / p.secs) * 100}%` }}/></i>`)}</div>
+    <p class="note mid">${part ? say[part.kind] : t`Well done. Tap Finish to save it.`}${next ? ` ${t`Next: ${low(name[next.kind])}, ${next.secs / 60} min.`}` : ''}</p>
+    ${part && html`<button class="text-btn skip" onClick=${() => change(x => { x.draft.skip = (x.draft.skip ?? 0) + left; })}>${t`Skip to the next part`}</button>`}
+    <${StopButtons} stop=${stop}/></section>`;
 }
 
 /* ---------- choosing what to do ---------- */
@@ -237,13 +264,13 @@ export function Train() {
   const week = weekOf(settings.startDate, date), di = dayIndex(date), mon = monday(date), days = [0, 1, 2, 3, 4, 5, 6].filter(i => plan.week[i].items?.length);
   const did = i => s.sessions.some(x => x.day === i && x.date >= mon && x.date <= addDays(mon, 6));
   const first = days.includes(di) && !did(di) ? di : days.find(i => i >= di && !did(i)) ?? days.find(i => !did(i)) ?? days[0];
-  const [picked, setPicked] = useState(null), [short, setShort] = useState(false), day = days.includes(picked) ? picked : first;
+  const [picked, setPicked] = useState(null), [short, setShort] = useState(false), [hard, setHard] = useState(null), day = days.includes(picked) ? picked : first;
   if (s.draft?.type === 'lift') return html`<${Session} s=${s}/>`;
   if (s.draft?.type === 'walk') return html`<${Cardio} s=${s}/>`;
   const D = plan.week[day], items = D ? readyDay(s, day, week, date, short) : [], works = {}, nameOf = i => dayName(addDays(mon, i));
   for (const i of items) for (const [m, v] of Object.entries(EX[i.id].works)) works[m] = Math.max(works[m] ?? 0, v);
-  const mins = walkMinutes(week?.n ?? 1), moved = s.sessions.some(x => x.type === 'walk' && x.date === date), test = plan.test && tr(EX[plan.test.id].short);
-  const soon = !week ? '' : week.easy ? t`Easy week: same weights, fewer sets, more food.` : week.inBlock < EASY_WEEK ? t`Easy week in ${EASY_WEEK - week.inBlock} weeks.` : !test ? '' : week.inBlock === TEST_WEEK ? t`Test week: one all-out set of ${test}.` : t`Test in ${TEST_WEEK - week.inBlock} weeks: ${test}.`;
+  const intervals = plan.week.some(x => x.hard) && !week?.easy, nextCardio = [0, 1, 2, 3, 4, 5, 6].map(i => plan.week[(di + i) % 7]).find(x => x.type === 'walk'), cardio = cardioOf(s, week, intervals && (hard ?? nextCardio.hard)), moved = s.sessions.some(x => x.type === 'walk' && x.date === date), test = plan.test && tr(EX[plan.test.id].short);
+  const soon = !week ? '' : week.easy ? t`Easy week: same weights, fewer sets, more food.` : week.inBlock < EASY_WEEK ? t`Easy week in ${EASY_WEEK - week.inBlock} weeks.` : !test ? '' : week.inBlock === TEST_WEEK ? t`Test week: one set of ${test} with as many reps as you can.` : t`Test in ${TEST_WEEK - week.inBlock} weeks: ${test}.`;
   return html`
     <div class="page-head"><h1>${t`Workout`}</h1><button class="btn small quiet" onClick=${() => ui.open('plan')}>${t`Edit plan`}</button></div>
     ${week ? html`<section class="weeks"><p><b>${t`Week ${week.inBlock} of ${WEEKS}`}</b><small>${soon}</small></p>
@@ -255,17 +282,18 @@ export function Train() {
     <section class="panel session">
       <div class="session-head"><div class="grow"><h2>${workoutName(D.name)}</h2><p>${t`${items.length} exercises, about ${short ? 20 : minutesFor(D.items, settings)} min`}</p>${did(day) && html`<p class="ok-text"><${Icon} name="check"/>${t`Done this week`}</p>`}</div><${BodyMap} works=${works} crop label=${t`Muscles in this workout`}/></div>
       <${SessionList} items=${items} gear=${gear}/>
-      <${Switch} id="short" label=${t`20-minute version`} note=${t`For bad days: the first two exercises, two sets each.`} checked=${short} onChange=${setShort}/>
+      <${Switch} id="short" label=${t`20-minute version`} note=${t`Short on time? Just the first two exercises, two sets each.`} checked=${short} onChange=${setShort}/>
       <button class=${`btn${did(day) ? ' quiet' : ''}`} onClick=${() => { startLifting(day, short, date); ui.go('train'); }}>${did(day) ? t`Do it again` : t`Start workout`}</button>
     </section>` : html`<p class="empty">${t`Your plan has no workouts yet. Add some under Edit plan.`}</p>`}
 
     <h2 class="section">${t`Cardio`}</h2>
-    <section class="panel"><p><b>${cardioName(plan.cardio)}, ${t`${mins} minutes`}</b></p><p class="note">${moved ? t`Already done today.` : paceText(plan.cardio)}</p>
-      <div class="pair"><button class="btn quiet" onClick=${() => logCardio(ui, mins, date)}>${t`Log ${mins} min`}</button><button class="btn quiet" onClick=${() => { startCardio(date); ui.go('train'); }}>${t`Start timer`}</button></div></section>
+    <section class="panel cardio">${intervals && html`<${Choice} label=${t`Cardio`} value=${!!cardio.rounds} options=${[[false, t`Easy`], [true, t`Intervals`]]} onPick=${setHard}/>`}
+      <p><b>${cardioName(cardio.kind, cardio.rounds)}, ${t`${cardio.mins} minutes`}</b></p>${cardio.rounds && html`<p>${roundsText(cardio.rounds)}</p>`}<p class="note">${moved ? t`Already done today.` : paceText(cardio)}</p>
+      <div class="pair"><button class="btn quiet" onClick=${() => logCardio(ui, cardio, date)}>${t`Log ${cardio.mins} min`}</button><button class="btn quiet" onClick=${() => { startCardio(date, cardio); ui.go('train'); }}>${t`Start timer`}</button></div></section>
 
     <h2 class="section">${t`Tools`}</h2>
     <div class="group"><button class="row" onClick=${() => { startLifting(null, false, date); ui.go('train'); }}><${Icon} name="plus"/><span class="grow"><b>${t`Empty workout`}</b><small>${t`Pick the exercises yourself.`}</small></span><${Icon} name="right"/></button>
-      ${['barbell', 'ezbar', 'smith'].some(x => gear.have.includes(x)) && html`<button class="row" onClick=${() => ui.open('load')}><${Icon} name="plates"/><span class="grow"><b>${t`Plate calculator`}</b><small>${t`Tap plates on and off the bar.`}</small></span><${Icon} name="right"/></button>`}
+      ${['barbell', 'ezbar', 'smith'].some(x => gear.have.includes(x)) && html`<button class="row" onClick=${() => ui.open('load')}><${Icon} name="plates"/><span class="grow"><b>${t`Plate calculator`}</b><small>${t`See which plates to put on the bar.`}</small></span><${Icon} name="right"/></button>`}
       <button class="row" onClick=${() => ui.open('library')}><${Icon} name="list"/><span class="grow"><b>${t`All exercises`}</b><small>${t`How to do them, records and history.`}</small></span><${Icon} name="right"/></button></div>`;
 }
 

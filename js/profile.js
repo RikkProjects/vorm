@@ -1,7 +1,8 @@
 // Your profile: everything the setup asked, daily targets, the app's own settings, other profiles and backups.
 import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { GEAR } from './gear.js';
-import { GOALS, FOCUS, LEVELS, focusOf, foodFor } from './coach.js';
+import { GOALS, LEVELS, foodFor } from './coach.js';
+import { WISHES, wishesOf } from './wishes.js';
 import { stockKg } from './loads.js';
 import { monday, addDays, clock } from './logic.js';
 import { LANGS, language, t, tr, fmt, kg, unit, low, dateText, dayShort } from './i18n.js';
@@ -34,45 +35,46 @@ export function ProfileSheet({ onClose }) {
   return html`<${Sheet} title=${profileName()} tall onClose=${onClose} lead=${html`<span class="avatar big"><${Avatar}/></span>`}>
     <div class="group">
       <${Go} label=${t`About you`} value=${body} onClick=${() => ui.stack('edit', { part: 'you' })}/>
-      <${Go} label=${t`Your goal`} value=${tr(GOALS[p.goal]) + (focusOf(p) === 'even' ? '' : `, ${low(tr(FOCUS[p.focus]))}`)} onClick=${() => ui.stack('edit', { part: 'goal' })}/>
-      <${Go} label=${t`Experience and lifts`} value=${tr(LEVELS[p.level])} onClick=${() => ui.stack('edit', { part: 'level' })}/>
+      <${Go} label=${t`Your goal`} value=${tr(GOALS[p.goal])} onClick=${() => ui.stack('edit', { part: 'goal' })}/>
+      <${Go} label=${t`Focus`} value=${wishesOf(p).map(w => tr(WISHES[w])).join(', ') || t`Whole body`} onClick=${() => ui.stack('edit', { part: 'wish' })}/>
+      <${Go} label=${t`Experience and strength`} value=${tr(LEVELS[p.level])} onClick=${() => ui.stack('edit', { part: 'level' })}/>
       <${Go} label=${t`Training days`} value=${`${p.days.map(i => dayShort(addDays('2027-01-04', i))).join(', ')}. ${t`${p.minutes} minutes`}`} onClick=${() => ui.stack('edit', { part: 'week' })}/>
       <${Go} label=${t`Equipment`} value=${tools.length ? tools.join(', ') : t`No equipment`} onClick=${() => ui.stack('edit', { part: 'gear' })}/>
       ${hasWeights(gear) && html`<${Go} label=${t`Your weights`} value=${stockKg(gear.plates) ? t`${stockKg(gear.plates)} kg of plates` : t`Plates, bars and dumbbells`} onClick=${() => ui.stack('edit', { part: 'weights' })}/>`}</div>
 
     <h3>${t`Plan`}</h3>
-    <div class="group"><${Go} label=${t`Change the plan`} value=${t`Swap exercises, see your sets for every muscle, and why.`} onClick=${() => ui.stack('plan')}/>
-      <label class="row" for="start-date"><span class="grow">${t`Week 1 starts on Monday`}</span><select id="start-date" value=${settings.startDate} onChange=${e => set(x => { x.startDate = e.target.value; })}>${starts.map(d => html`<option key=${d} value=${d}>${dateText(d)}</option>`)}</select></label></div>
+    <div class="group"><${Go} label=${t`Change the plan`} value=${t`Swap exercises, see your sets per muscle and why the plan looks like this.`} onClick=${() => ui.stack('plan')}/>
+      <label class="row" for="start-date"><span class="grow">${t`First week starts on`}</span><select id="start-date" value=${settings.startDate} onChange=${e => set(x => { x.startDate = e.target.value; })}>${starts.map(d => html`<option key=${d} value=${d}>${dateText(d)}</option>`)}</select></label></div>
 
     <h3>${t`Daily targets`}</h3>
-    <div class="group"><${Num} label=${t`Calories`} value=${goals.kcal} unitName="kcal" min=${goals.floor ?? 1500} max=${7000} note=${t`Not below ${goals.floor ?? 1500}, the energy your body needs at rest.`} onSave=${n => set(x => { x.targets.kcal = n; })}/>
+    <div class="group"><${Num} label=${t`Calories`} value=${goals.kcal} unitName="kcal" min=${goals.floor ?? 1500} max=${7000} note=${t`At least ${goals.floor ?? 1500}, because your body needs that much even at rest.`} onSave=${n => set(x => { x.targets.kcal = n; })}/>
       <${Num} label=${t`Protein`} value=${goals.p} unitName="g" min=${40} max=${400} onSave=${n => set(x => { x.targets.p = n; })}/>
       <${Num} label=${t`Carbs`} value=${goals.c} unitName="g" min=${20} max=${900} onSave=${n => set(x => { x.targets.c = n; })}/>
       <${Num} label=${t`Fat`} value=${goals.f} unitName="g" min=${30} max=${300} onSave=${n => set(x => { x.targets.f = n; })}/>
       <${Num} label=${t`Steps`} value=${goals.steps} unitName="" min=${1000} max=${40000} onSave=${n => set(x => { x.targets.steps = n; })}/>
-      ${own && html`<button class="row slim" onClick=${() => { const old = { ...goals }; set(x => { x.targets = { ...worked, steps: x.targets.steps }; }); ui.toast(t`Targets worked out again`, () => set(x => { x.targets = old; })); }}><span class="grow">${t`Work them out from your profile`}</span><span class="num soft">${unit(worked.kcal, 'kcal')}</span></button>`}</div>
+      ${own && html`<button class="row slim" onClick=${() => { const old = { ...goals }; set(x => { x.targets = { ...worked, steps: x.targets.steps }; }); ui.toast(t`Targets updated`, () => set(x => { x.targets = old; })); }}><span class="grow">${t`Calculate from your profile`}</span><span class="num soft">${unit(worked.kcal, 'kcal')}</span></button>`}</div>
 
     <h3>${t`Apple Health`}</h3>
-    <div class="group"><${Go} icon="heart" label=${t`Steps and weight from Health`} value=${settings.health ? t`On. Paste them on Today.` : t`Set it up once with a shortcut.`} onClick=${() => ui.stack('health')}/></div>
+    <div class="group"><${Go} icon="heart" label=${t`Steps and weight from Health`} value=${settings.health ? t`On. Use the Paste button on Today.` : t`Set it up once with a shortcut.`} onClick=${() => ui.stack('health')}/></div>
 
     <h3>${t`Music`}</h3>
-    <div class="group"><${Go} icon="music" label=${t`Music while you train`} value=${musicName() || t`Skip songs without leaving your workout.`} onClick=${() => ui.stack('music')}/></div>
+    <div class="group"><${Go} icon="music" label=${t`Music while you train`} value=${musicName() || t`Control your music without leaving your workout.`} onClick=${() => ui.stack('music')}/></div>
 
     <h3>${t`Rest timer`}</h3>
     <div class="group pad">${[['restMain', t`Between heavy sets`, [120, 150, 180, 210]], ['restOther', t`Between other sets`, [60, 75, 90, 120]]].map(([k, name, opts]) => html`<div key=${k} class="stacked"><p>${name}</p><${Choice} label=${name} value=${settings[k]} options=${opts.map(o => [o, clock(o)])} onPick=${o => set(x => { x[k] = o; })}/></div>`)}
-      <${Switch} id="sound" label=${t`Beep when rest is over`} note=${t`Your phone has to be unmuted.`} checked=${settings.sound} onChange=${v => set(x => { x.sound = v; })}/></div>
+      <${Switch} id="sound" label=${t`Beep when a rest or an interval ends`} note=${t`Your phone has to be unmuted.`} checked=${settings.sound} onChange=${v => set(x => { x.sound = v; })}/></div>
 
     <h3>${t`App`}</h3>
     <div class="group pad"><div class="stacked"><p>${t`Language`}</p><${Choice} label=${t`Language`} value=${language()} options=${Object.entries(LANGS)} onPick=${async v => { set(x => { x.lang = v; }); await speak(); change(() => {}); }}/></div>
-      <div class="stacked"><p>${t`Look`}</p><${Choice} label=${t`Look`} value=${settings.theme} options=${[['dark', t`Dark`], ['light', t`Light`], ['auto', t`Auto`]]} onPick=${v => set(x => { x.theme = v; })}/></div></div>
+      <div class="stacked"><p>${t`Appearance`}</p><${Choice} label=${t`Appearance`} value=${settings.theme} options=${[['dark', t`Dark`], ['light', t`Light`], ['auto', t`Auto`]]} onPick=${v => set(x => { x.theme = v; })}/></div></div>
 
     ${!isDemo() && html`<h3>${t`Profiles`}</h3>
-    <p class="note">${t`For someone else who trains on this phone. Each profile has its own plan, food and history.`}</p>
+    <p class="note">${t`For anyone else who trains with this phone. Each profile has its own plan, food and history.`}</p>
     <div class="group">${all.map(x => html`<button class="row slim" key=${x.id} aria-current=${x.active} disabled=${x.active && all.length === 1} onClick=${() => { if (!x.active) { ui.go('today'); switchProfile(x.id); } }}><span class="grow">${x.name}</span>${x.active && html`<${Icon} name="check"/>`}</button>`)}
       <button class="row slim" onClick=${() => { ui.go('today'); addProfile(); }}><${Icon} name="plus"/><span class="grow">${t`Add a profile`}</span></button></div>
 
     <h3>${t`Backup`}</h3>
-    <p class="note">${t`Everything lives on this phone only. Save a copy now and then, for example to iCloud Drive.`}</p>
+    <p class="note">${t`Your data is only on this phone. If you delete the app, it is gone. So save a copy now and then, for example to iCloud Drive.`}</p>
     <div class="group"><button class="row slim" onClick=${async () => { const m = await exportBackup(); if (m) ui.toast(m); }}><${Icon} name="save"/><span class="grow">${t`Save a backup`}</span></button>
       <button class="row slim" onClick=${() => file.current.click()}><${Icon} name="restore"/><span class="grow">${t`Restore a backup`}</span></button>
       <input ref=${file} type="file" id="restore" accept="application/json,.json" hidden onChange=${restore}/>

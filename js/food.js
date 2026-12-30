@@ -70,7 +70,7 @@ export function Food() {
     <section class="panel food-card">
       <${Ring} share=${eaten.kcal / target.kcal}><b class="num">${fmt(Math.abs(left))}</b><small>${left < 0 ? t`kcal over` : t`kcal left`}</small><//>
       <div class="meters"><${Meter} name=${t`Protein`} value=${eaten.p} target=${target.p} main/><${Meter} name=${t`Carbs`} value=${eaten.c} target=${target.c}/><${Meter} name=${t`Fat`} value=${eaten.f} target=${target.f}/></div>
-      <p class="note">${t`${eaten.kcal} of ${target.kcal} kcal eaten.`}${target.easy ? ` ${t`It is the easy week, so you get ${target.easy} more.`}` : ''}</p>
+      <p class="note">${t`${eaten.kcal} of ${target.kcal} kcal eaten.`}${target.easy ? ` ${t`It's your easy week, so the target is ${target.easy} kcal higher.`}` : ''}</p>
     </section>
     ${MEALS.map(m => { const total = sum(meals[m]).kcal; return html`<section class="meal" key=${m}>
       <div class="section-head"><h2>${MEAL[m]()}</h2>${total > 0 && html`<span class="num">${unit(total, 'kcal')}</span>`}
@@ -116,10 +116,10 @@ export function AddFoodSheet({ date, meal, onClose }) {
       if (!code) { setPacks(await searchPacks(text)); return; }
       const hit = await packByCode(code);
       setPacks(null);
-      if (hit?.food) open(hit.food); else newFood({ name: hit?.name ?? '', code, why: hit ? t`The database knows this food, but its numbers are missing or wrong. Copy them from the pack.` : t`This barcode is not in the database yet. Copy the numbers from the pack once, and Vorm knows it next time.` });
+      if (hit?.food) open(hit.food); else newFood({ name: hit?.name ?? '', code, why: hit ? t`This food is in the database, but its numbers are missing or wrong. Copy them from the pack.` : t`This barcode isn't in the database yet. Copy the numbers from the pack once, and Vorm will know it next time.` });
     } catch { setPacks('error'); }
   };
-  const Packs = ({ text }) => (packs === 'busy' ? html`<p class="note mid">${t`Searching`}…</p>` : packs === 'error' ? html`<p class="note error" role="alert">${t`No answer from the online list. Check your internet, or add it as a new food.`}</p>`
+  const Packs = ({ text }) => (packs === 'busy' ? html`<p class="note mid">${t`Searching`}…</p>` : packs === 'error' ? html`<p class="note error" role="alert">${t`The online database isn't answering. Check your internet connection, or add the food yourself.`}</p>`
     : Array.isArray(packs) ? html`<h3>${t`Packaged foods`}</h3>${packs.length ? html`<ul class="group items">${packs.map(f => html`<${Row} key=${f.id} f=${f}/>`)}</ul><p class="note">${t`From Open Food Facts, filled in by volunteers. Compare the numbers with your pack.`}</p>` : html`<p class="empty">${t`Nothing found online either.`}</p>`}`
     : html`<button class="btn quiet online" onClick=${() => online(text)}><${Icon} name="globe"/>${validCode(text.trim()) ? t`Look up this barcode` : t`Search packaged foods online`}</button>`);
   const Row = ({ f }) => { const x = lineOf(f, last(f)); return html`<li class="with-plus"><button class="row" onClick=${() => open(f, x)}><span class="grow">${foodName(f)}<small>${amountText(x)}</small></span><span class="num">${fmt(kcalOf(x).kcal)}<small class="in"> ${tr('kcal')}</small></span></button><button class="icon-btn" aria-label=${t`Add ${brief(foodName(f))}`} onClick=${() => quick(x)}><${Icon} name="plus"/></button></li>`; };
@@ -142,10 +142,10 @@ export function AddFoodSheet({ date, meal, onClose }) {
     : found ? html`${found.length > 0 ? html`<ul class="group items">${found.map(f => html`<${Row} key=${f.id} f=${f}/>`)}</ul>` : html`<p class="empty">${validCode(q.trim()) ? '' : t`Nothing called “${q}” in the list.`}</p>`}
         <${Packs} text=${q}/>
         <div class="pair"><button class="btn quiet small" onClick=${() => newFood({ name: validCode(q.trim()) ? '' : q })}>${t`New food`}</button><button class="btn quiet small" onClick=${() => ui.stack('quickAdd', { date, meal: to, onAdded: onClose })}>${t`Just calories`}</button></div>`
-    : html`${packs && html`<${Packs} text=""/>`}<p class="note say">${t`Write it like you would say it: “4 pancakes with strawberry jam”. Vorm works out the rest.`}</p>
+    : html`${packs && html`<${Packs} text=""/>`}<p class="note say">${t`Write it the way you would say it: “4 pancakes with strawberry jam”. Vorm works out the rest.`}</p>
       <div class="pair"><button class="btn quiet small" onClick=${() => newFood({})}>${t`New food`}</button><button class="btn quiet small" onClick=${() => ui.stack('quickAdd', { date, meal: to, onAdded: onClose })}>${t`Just calories`}</button></div>
-      ${recent.length > 0 && html`<h3>${t`You eat these a lot`}</h3><ul class="group items">${recent.slice(0, 12).map(r => html`<${Row} key=${r.f.id} f=${r.f}/>`)}</ul>`}
-      <h3>${t`The whole list`}</h3>
+      ${recent.length > 0 && html`<h3>${t`What you often eat`}</h3><ul class="group items">${recent.slice(0, 12).map(r => html`<${Row} key=${r.f.id} f=${r.f}/>`)}</ul>`}
+      <h3>${t`All foods`}</h3>
       ${Object.entries(GROUPS).filter(([g]) => g !== 'own' || s.foods.length).map(([g, name]) => html`<section key=${g} class="fold"><button aria-expanded=${group === g} onClick=${() => setGroup(group === g ? null : g)}><span class="grow">${tr(name)}</span><span class="soft num">${g === 'own' ? s.foods.length : FOODS.filter(f => f.group === g).length}</span><${Icon} name="down"/></button>
         ${group === g && html`<ul class="group items">${(g === 'own' ? s.foods : FOODS.filter(f => f.group === g).sort((a, b) => foodName(a).localeCompare(foodName(b), language()))).map(f => html`<${Row} key=${f.id} f=${f}/>`)}</ul>`}</section>`)}`}
   <//>`;
@@ -172,10 +172,10 @@ export function AmountSheet({ date, meal, line, others, onLine, item, onAdded, o
     ${f && html`<div class="dialer"><button class="icon-btn solid big" aria-label=${t`Less`} disabled=${stepAmount(x, -1).n <= 0} onClick=${() => setX(stepAmount(x, -1))}><${Icon} name="minus"/></button>
         <button class="dial-val" aria-label=${t`${COUNT[x.u](x.n)}, type a number`} onClick=${() => ui.stack('number', { title: t`Amount`, value: Math.round(x.n * 100) / 100, unit: small ? tr(x.u) : '', whole: small, min: small ? 1 : 0.1, max: small ? 5000 : 200, onSave: n => setX(o => ({ ...o, n })) })}><b>${fmt(x.n)}</b>${small ? ` ${tr(x.u)}` : html`<small>${amountText(x)}</small>`}</button>
         <button class="icon-btn solid big" aria-label=${t`More`} onClick=${() => setX(stepAmount(x, 1))}><${Icon} name="plus"/></button></div>
-      <${Choice} wrap label=${t`Measured in`} value=${x.u} options=${unitsOf(f).map(z => [z.u, z.u === 'g' ? t`grams` : z.u === 'ml' ? t`millilitres` : amountText({ food: f, u: z.u, n: 1, one: z.g })])} onPick=${pick}/>`}
+      <${Choice} wrap label=${t`Unit`} value=${x.u} options=${unitsOf(f).map(z => [z.u, z.u === 'g' ? t`grams` : z.u === 'ml' ? t`millilitres` : amountText({ food: f, u: z.u, n: 1, one: z.g })])} onPick=${pick}/>`}
     <div class="tiles four"><div><small>${t`Calories`}</small><b>${fmt(p.kcal)}</b></div><div><small>${t`Protein`}</small><b>${unit(p.p, 'g', 0)}</b></div><div><small>${t`Carbs##short`}</small><b>${unit(p.c, 'g', 0)}</b></div><div><small>${t`Fat`}</small><b>${unit(p.f, 'g', 0)}</b></div></div>
     ${f && !onLine && html`<${LeftText} s=${s} date=${date} more=${{ kcal: p.kcal - (item?.kcal ?? 0), p: p.p - (item?.p ?? 0) }}/>`}
-    ${f?.typed && html`<p class="note">${f.pack ? t`From Open Food Facts, filled in by volunteers. Compare the numbers with your pack.` : t`Typical label values, so check your pack.`}</p>`}
+    ${f?.typed && html`<p class="note">${f.pack ? t`From Open Food Facts, filled in by volunteers. Compare the numbers with your pack.` : t`These are typical values. Compare them with your pack.`}</p>`}
     ${others?.length > 0 && html`<h3>${t`Or did you mean`}</h3><ul class="group items">${others.map(o => html`<li key=${o.id}><button class="row slim" onClick=${() => { const [first] = unitsOf(o), same = unitsOf(o).find(z => z.u === x.u); setX(same ? { food: o, u: x.u, n: x.n, one: same.g } : { food: o, u: first.u, n: first.n, one: first.g }); }}><span class="grow">${foodName(o)}</span><span class="num soft">${t`${o.kcal} kcal in 100 g`}</span></button></li>`)}</ul>`}
     ${!onLine && html`<${Choice} label=${t`Meal`} value=${to} options=${MEALS.map(m => [m, SHORT[m]()])} onPick=${setTo}/>`}
     <div class="pair">${item && html`<button class="btn quiet" onClick=${remove}>${t`Remove`}</button>`}<button class="btn" onClick=${save}>${onLine ? t`Done##button` : item ? t`Save` : ADD_TO[to]()}</button></div>
@@ -196,7 +196,7 @@ export function NewFoodSheet({ date, meal, name = '', code, why, food: old, onAd
   const save = () => {
     const n = { kcal: num(v.kcal), p: num(v.p || 0), c: num(v.c || 0), f: num(v.f || 0), g: num(v.g || 100) };
     if (!v.name.trim()) return setError(t`Give the food a name.`);
-    if (v.kcal === '' || Object.values(n).some(x => Number.isNaN(x) || x < 0) || n.kcal > 900 || n.g <= 0) return setError(t`Check the numbers. Calories per 100 g go from 0 to 900.`);
+    if (v.kcal === '' || Object.values(n).some(x => Number.isNaN(x) || x < 0) || n.kcal > 900 || n.g <= 0) return setError(t`Check the numbers. 100 g of food has between 0 and 900 kcal.`);
     if (n.p + n.c + n.f > 101) return setError(t`Protein, carbs and fat add up to more than 100 g. Check the pack.`);
     const food = { id: old?.id ?? (code ? `off-${code}` : `own-${newId()}`), name: v.name.trim(), group: 'own', ...n };
     change(s => { if (old) s.foods = s.foods.map(x => (x.id === old.id ? food : x)); else s.foods.unshift(food); });
@@ -226,10 +226,10 @@ export function QuickAddSheet({ date, meal, onAdded, onClose }) {
     addAll(ui, date, [e], tr(e.name)); onClose(); onAdded?.();
   };
   return html`<${Sheet} title=${t`Just calories`} tall onClose=${onClose} foot=${html`<button class="btn" onClick=${save}>${ADD_TO[meal]()}</button>`}>
-    <p class="note">${t`For eating out, when a good guess is enough.`}</p>
+    <p class="note">${t`For when you eat out and a rough guess is enough.`}</p>
     <div><${Field} id="qa-name" label=${t`What was it?`} text value=${v.name} onInput=${set('name')}/>
     <${Field} id="qa-kcal" label=${t`Calories`} unit="kcal" value=${v.kcal} onInput=${set('kcal')}/>
-    <${Field} id="qa-p" label=${t`Protein, if you know`} unit="g" value=${v.p} onInput=${set('p')}/></div>
+    <${Field} id="qa-p" label=${t`Protein, if you know it`} unit="g" value=${v.p} onInput=${set('p')}/></div>
     ${error && html`<p class="note error" role="alert">${error}</p>`}
   <//>`;
 }

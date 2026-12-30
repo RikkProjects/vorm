@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import et from '../js/lang/et.js';
+import { EN } from '../js/lang/en.js';
 import ru from '../js/lang/ru.js';
 import { setLanguage, t, tr, fmt, unit, dayName, dateText, low } from '../js/i18n.js';
 import { tidy, blank, readBackup } from '../js/store.js';
@@ -16,6 +17,8 @@ import { root, appTexts, person, START } from './help.mjs';
 test('every text is there in Estonian and Russian, with the same values in it', async () => {
   const all = await appTexts(), holes = s => [...new Set([...s.matchAll(/\{(\d)/g)].map(m => m[1]))].sort().join();
   assert.ok(all.size > 1000, `${all.size}`);
+  assert.deepEqual(Object.keys(EN).filter(k => !all.has(k)), [], 'not used any more in en');
+  for (const [key, text] of Object.entries(EN)) assert.equal(holes(text), holes(key), key);
   for (const [name, words, forms] of [['et', et, 2], ['ru', ru, 3]]) {
     assert.deepEqual([...all].filter(k => !words[k]), [], `missing in ${name}`);
     assert.deepEqual(Object.keys(words).filter(k => !all.has(k)), [], `not used any more in ${name}`);
@@ -30,7 +33,7 @@ test('every text is there in Estonian and Russian, with the same values in it', 
 test('numbers and words agree', async () => {
   await setLanguage('ru');
   assert.deepEqual([1, 2, 5, 11, 21, 22, 25, 1.5].map(n => t`${n} reps`), ['1\u00a0повтор', '2\u00a0повтора', '5\u00a0повторов', '11\u00a0повторов', '21\u00a0повтор', '22\u00a0повтора', '25\u00a0повторов', '1,5\u00a0повтора']);
-  assert.equal(fmt(12345.5), '12\u00a0345,5'); assert.equal(unit(80, 'kg'), '80\u00a0кг'); assert.equal(dayName(START), 'Понедельник'); assert.equal(dateText(START), '4 января'); assert.equal(low('EZ-гриф'), 'EZ-гриф');
+  assert.equal(fmt(12345.5), '12\u00a0345,5'); assert.equal(unit(80, 'kg'), '80\u00a0кг'); assert.equal(dayName(START), 'Понедельник'); assert.equal(dateText(START), '4\u00a0января'); assert.equal(low('EZ-гриф'), 'EZ-гриф');
   await setLanguage('et');
   assert.deepEqual([1, 2, 10].map(n => t`${n} reps`), ['1\u00a0kordus', '2\u00a0kordust', '10\u00a0kordust']); assert.equal(dayName(START), 'Esmaspäev'); assert.equal(tr('Deadlift'), 'Jõutõmme');
   await setLanguage('en');

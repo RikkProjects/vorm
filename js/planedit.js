@@ -19,13 +19,13 @@ export function PlanSheet({ onClose }) {
   return html`<${Sheet} title=${t`Your plan`} tall onClose=${onClose}>
     ${lost.length > 0 && html`<p class="note error">${t`You no longer have the equipment for: ${lost.map(id => tr(EX[id].name)).join(', ')}. Tap one to swap it.`}</p>`}
     <${PlanPanel}/>
-    <div class="group"><button class="row slim" onClick=${() => ui.stack('replan', { why: 'browse' })}><${Icon} name="swap"/><span class="grow">${t`Another split or other exercises`}</span><${Icon} name="right"/></button></div>
+    <div class="group"><button class="row slim" onClick=${() => ui.stack('replan', { why: 'browse' })}><${Icon} name="swap"/><span class="grow">${t`Try another plan`}</span><${Icon} name="right"/></button></div>
     ${plan.week.map((d, i) => d.type === 'lift' && html`<div key=${i}><h3>${dayName(DATE(i))}<span>${workoutName(d.name)}, ${t`about ${minutesFor(d.items, s.settings)} min`}</span></h3>
       <ul class="plan">${d.items.map((it, n) => html`<li key=${it.id}><button class=${lost.includes(it.id) ? 'lost' : ''} onClick=${() => ui.stack('slot', { day: i, n })}><${Thumb} id=${it.id}/><span class="grow"><b>${tr(EX[it.id].name)}</b><small>${repsText(it)}</small></span><${Icon} name="right"/></button></li>`)}
         <li><button class="add-row" disabled=${d.items.length > 9} onClick=${() => ui.stack('library', { without: d.items.map(x => x.id), onPick: id => edit(i, (list, st) => { list.push(itemFor(id, st)); }) })}><${Icon} name="plus"/><span class="grow">${t`Add an exercise`}</span></button></li></ul></div>`)}
     <h3>${t`Cardio`}</h3>
-    <${Choice} label=${t`Cardio`} value=${plan.cardio} options=${['walk', 'bike', 'row'].map(k => [k, cardioName(k)])} onPick=${k => change(x => { x.plan.cardio = k; })}/>
-    <div class="group cardio-days">${plan.week.map((d, i) => d.type !== 'lift' && html`<label class="row slim switch" key=${i} for=${`cardio-${i}`}><span class="grow">${dayName(DATE(i))}</span><input type="checkbox" id=${`cardio-${i}`} checked=${d.type === 'walk'} onChange=${e => change(x => { x.plan.week[i] = { type: e.target.checked ? 'walk' : 'rest' }; })}/></label>`)}</div>
+    <${Choice} label=${t`Cardio`} value=${plan.cardio} wrap options=${['walk', 'run', 'bike', 'row'].map(k => [k, cardioName(k)])} onPick=${k => change(x => { x.plan.cardio = k; })}/>
+    <div class="cardio-days">${plan.week.map((d, i) => d.type !== 'lift' && html`<div class="stacked" key=${i}><p>${dayName(DATE(i))}</p><${Choice} label=${dayName(DATE(i))} value=${d.type !== 'walk' ? 'rest' : d.hard ? 'hard' : 'easy'} options=${[['rest', t`Rest`], ['easy', t`Easy`], ['hard', t`Intervals`]]} onPick=${v => change(x => { x.plan.week[i] = v === 'rest' ? { type: 'rest' } : { type: 'walk', ...(v === 'hard' ? { hard: true } : {}) }; })}/></div>`)}</div>
   <//>`;
 }
 
@@ -38,8 +38,8 @@ export function SlotSheet({ day, n, onClose }) {
   const remove = () => { const old = structuredClone(it); edit(day, items => { items.splice(n, 1); }); onClose(); ui.toast(t`${tr(L.name)}: removed`, () => edit(day, items => { items.splice(n, 0, old); })); };
   return html`<${Sheet} title=${tr(L.name)} onClose=${onClose}>
     <div class="group"><div class="row"><span class="grow">${t`Sets`}</span><${Stepper} label=${t`Sets`} value=${it.sets} min=${1} max=${8} onChange=${v => set('sets', v)}/></div>
-      <div class="row"><span class="grow">${timed ? t`Shortest hold` : t`Fewest reps`}</span><${Stepper} label=${timed ? t`Shortest hold` : t`Fewest reps`} value=${it.lo} show=${timed ? unit(it.lo, 's') : fmt(it.lo)} step=${step} min=${step} max=${it.hi - step} onChange=${v => set('lo', v)}/></div>
-      <div class="row"><span class="grow">${timed ? t`Longest hold` : t`Most reps`}</span><${Stepper} label=${timed ? t`Longest hold` : t`Most reps`} value=${it.hi} show=${timed ? unit(it.hi, 's') : fmt(it.hi)} step=${step} min=${it.lo + step} max=${timed ? 300 : 40} onChange=${v => set('hi', v)}/></div></div>
+      <div class="row"><span class="grow">${timed ? t`Hold for at least` : t`Fewest reps`}</span><${Stepper} label=${timed ? t`Hold for at least` : t`Fewest reps`} value=${it.lo} show=${timed ? unit(it.lo, 's') : fmt(it.lo)} step=${step} min=${step} max=${it.hi - step} onChange=${v => set('lo', v)}/></div>
+      <div class="row"><span class="grow">${timed ? t`Hold for up to` : t`Most reps`}</span><${Stepper} label=${timed ? t`Hold for up to` : t`Most reps`} value=${it.hi} show=${timed ? unit(it.hi, 's') : fmt(it.hi)} step=${step} min=${it.lo + step} max=${timed ? 300 : 40} onChange=${v => set('hi', v)}/></div></div>
     <div class="group"><button class="row slim" onClick=${() => ui.stack('swap', { id: it.id, without: list.map(x => x.id), onPick: swap })}><${Icon} name="swap"/><span class="grow">${t`Swap for another exercise`}</span><${Icon} name="right"/></button>
       <button class="row slim" onClick=${() => ui.stack('lift', { id: it.id })}><${Icon} name="info"/><span class="grow">${t`How to do it`}</span><${Icon} name="right"/></button>
       ${n > 0 && html`<button class="row slim" onClick=${() => move(-1)}><${Icon} name="up"/><span class="grow">${t`Move up`}</span></button>`}

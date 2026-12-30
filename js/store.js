@@ -4,6 +4,7 @@ import { useEffect, useState } from '../vendor/preact-htm.js';
 import { EX } from './exercises.js';
 import { noGear, PLATES } from './gear.js';
 import { makePlan } from './coach.js';
+import { WISHES } from './wishes.js';
 import { ymd, monday, addDays, weights } from './logic.js';
 
 import { setLanguage, phoneLanguage, t } from './i18n.js';
@@ -23,7 +24,7 @@ export const firstMonday = date => (date === monday(date) ? date : addDays(monda
 
 export const blank = () => ({
   v: 3, savedAt: 0, ready: false,                             // ready: the setup is finished
-  profile: { name: '', sex: null, age: null, height: null, weight: null, goalWeight: null, goal: 'lose', level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: {} },
+  profile: { name: '', sex: null, age: null, height: null, weight: null, goalWeight: null, goal: 'lose', wishes: [], level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: {} },
   gear: noGear(), plan: null,
   settings: { lang: null, theme: 'dark', startDate: firstMonday(today()), targets: { kcal: 2300, p: 150, f: 75, c: 260, steps: 7000, burn: 2300, floor: 1500 }, restMain: 150, restOther: 75, sound: true, notes: {}, adjusted: null, health: false },
   foods: [], days: {}, sessions: [], draft: null,
@@ -38,6 +39,9 @@ export function tidy(raw) {
   const s = { ...b, ...old, v: 3 };
   for (const k of ['profile', 'gear', 'settings']) s[k] = { ...b[k], ...(isMap(old[k]) ? old[k] : {}) };
   s.settings.targets = { ...b.settings.targets, ...s.settings.targets };
+  // Until version 5 there was one focus, with fewer to choose from.
+  if (!Array.isArray(old.profile?.wishes)) s.profile.wishes = WISHES[old.profile?.focus] ? [old.profile.focus] : [];
+  delete s.profile.focus;
   s.gear.plates = Object.fromEntries(PLATES.map(kg => [kg, s.gear.plates?.[kg] ?? 0]));
   for (const k of ['foods', 'sessions']) if (!Array.isArray(s[k])) s[k] = [];
   if (!isMap(s.days)) s.days = {};

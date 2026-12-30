@@ -36,19 +36,19 @@ export function LoadSheet({ title = t`Plate calculator`, id, kg, first, onSave, 
       <button class="icon-btn solid big" aria-label=${t`Heavier`} disabled=${stepUp(total, loads) == null} onClick=${() => go(stepUp(total, loads))}><${Icon} name="plus"/></button>
     </div>
     ${pairs.length ? html`<div class="picker">${pairs.map(([p]) => html`<button key=${p} disabled=${left(p) < 1} aria-label=${t`Add ${p} kg to each side`} onClick=${() => setList(l => [...l, p].sort((a, b) => b - a))}><${PlateFace} kg=${p}/><small>${t`${left(p)} pairs left`}</small></button>`)}</div>
-      <div class="between"><button class="text-btn" disabled=${!list.length} onClick=${take}>${t`Take the last one off`}</button><button class="text-btn" disabled=${!list.length} onClick=${() => setList([])}>${t`Empty the bar`}</button></div>`
-      : html`<p class="empty">${t`No plates yet. Add yours in your profile, under Your weights.`}</p>`}
-    ${onSave && html`<${Switch} id="all-sets" label=${t`Use it for the sets after this one too`} checked=${all} onChange=${setAll}/>`}
+      <div class="between"><button class="text-btn" disabled=${!list.length} onClick=${take}>${t`Take off the last plate`}</button><button class="text-btn" disabled=${!list.length} onClick=${() => setList([])}>${t`Take everything off`}</button></div>`
+      : html`<p class="empty">${t`You haven't added any plates yet. You can do that in your profile, under Your weights.`}</p>`}
+    ${onSave && html`<${Switch} id="all-sets" label=${t`Use this weight for the next sets too`} checked=${all} onChange=${setAll}/>`}
   <//>`;
 }
 
 export function DialSheet({ title, id, kg, onSave, onClose }) {
   const { gear } = useStore(), loads = loadsFor(id, gear), { kind } = EX[id];
   const [at, setAt] = useState(fit(kg, loads)), [all, setAll] = useState(true);
-  return html`<${Sheet} title=${title} onClose=${onClose} foot=${html`<button class="btn" onClick=${() => { onSave(at, all); onClose(); }}>${at ? t`Use ${at} kg` : t`Use body weight`}</button>`}>
-    <p class="note">${kind === 'stack' ? t`The pin in the weight stack.` : kind === 'body' ? t`Weight you add with a dumbbell.` : t`Your dumbbells. You can change this list in your profile.`}</p>
+  return html`<${Sheet} title=${title} onClose=${onClose} foot=${html`<button class="btn" onClick=${() => { onSave(at, all); onClose(); }}>${at ? t`Use ${at} kg` : t`No extra weight`}</button>`}>
+    <p class="note">${kind === 'stack' ? t`Set the pin of the machine to this weight.` : kind === 'body' ? t`The extra weight you hold, such as a dumbbell.` : t`Your dumbbells. You can change this list in your profile.`}</p>
     <div class="dial" role="group" aria-label=${t`Weight##on the bar`}>${loads.map(x => html`<button key=${x} class=${x ? '' : 'wide'} aria-pressed=${x === at} onClick=${() => setAt(x)}>${x ? fmt(x) : t`Body weight`}</button>`)}</div>
-    <${Switch} id="all-sets" label=${t`Use it for the sets after this one too`} checked=${all} onChange=${setAll}/>
+    <${Switch} id="all-sets" label=${t`Use this weight for the next sets too`} checked=${all} onChange=${setAll}/>
   <//>`;
 }
 
@@ -83,7 +83,7 @@ export function LiftSheet({ id, onClose }) {
     <h3>${t`How to do it`}</h3><ol class="how">${L.how.map((x, i) => html`<li key=${i}>${tr(x)}</li>`)}</ol>
 
     <h3>${t`Your note`}</h3>
-    <button class="note-card" onClick=${() => ui.stack('note', { id })}><${Icon} name="note"/><span>${settings.notes[id] || t`Add one, for example which hole the safety bars go in. It shows up every time you do this exercise.`}</span></button>
+    <button class="note-card" onClick=${() => ui.stack('note', { id })}><${Icon} name="note"/><span>${settings.notes[id] || t`Write a note, for example which hole the safety bars go in. You will see it every time you do this exercise.`}</span></button>
 
     ${next && html`<h3>${t`Next time`}</h3>
     <div class="group"><div class="row"><span class="grow"><b>${perText(id, next.sets)}</b><small>${next.text}</small></span>${plates && html`<${MiniPlates} list=${plates}/>`}</div>
@@ -91,8 +91,8 @@ export function LiftSheet({ id, onClose }) {
 
     <h3>${t`Records`}</h3>
     ${best.length ? html`
-      ${top && html`<div class="tiles"><div><small>${t`Estimated one-rep max`}</small><b>${kgText(Math.round(top.v))}</b><small>${dateText(top.date)}</small></div><div><small>${t`Heaviest set`}</small><b>${kgText(best[0].kg)} × ${best[0].r}</b><small>${dateText(best[0].date)}</small></div></div>`}
-      ${max.length > 1 && html`<${TrendChart} line=${max} from=${max[0].date} to=${max.at(-1).date} name=${t`Estimated one-rep max`} height=${150} round=${0}/>`}
+      ${top && html`<div class="tiles"><div><small>${t`Estimated max for one rep`}</small><b>${kgText(Math.round(top.v))}</b><small>${dateText(top.date)}</small></div><div><small>${t`Heaviest set`}</small><b>${kgText(best[0].kg)} × ${best[0].r}</b><small>${dateText(best[0].date)}</small></div></div>`}
+      ${max.length > 1 && html`<${TrendChart} line=${max} from=${max[0].date} to=${max.at(-1).date} name=${t`Estimated max for one rep`} height=${150} round=${0}/>`}
       <div class="bars"><p class="bars-head">${timed ? t`Longest hold` : t`Most reps at each weight`}</p>${best.slice(0, 8).map(b => html`<div key=${b.kg}><span>${timed ? t`Hold` : b.kg ? kgText(b.kg) : t`Body weight`}</span><i><i style=${{ width: `${Math.max(4, b.r / most * 100)}%` }}/></i><b>${timed ? unit(b.r, 's') : b.r}</b></div>`)}</div>`
     : html`<p class="empty">${t`Nothing yet. Your best sets show up here after the first workout with this exercise.`}</p>`}
 

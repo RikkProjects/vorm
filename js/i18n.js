@@ -68,9 +68,10 @@ function date(s, opts) {
   return dates.get(key).format(parse(s));
 }
 export const dayName = s => cap(date(s, { weekday: 'long' }));
+export const dayIn = s => date(s, { weekday: 'long' });                  // inside a sentence, where only English has a capital
 export const dayShort = s => (lang === 'en' ? date(s, { weekday: 'short' }) : cap(date(s, { weekday: 'short' }))).replace('.', '');
 export const dayLetter = s => (lang === 'ru' ? dayShort(s) : dayShort(s).charAt(0));
-export const dateText = s => date(s, { day: 'numeric', month: 'long' });
+export const dateText = s => date(s, { day: 'numeric', month: 'long' }).replace(/ /g, '\u00a0');      // the day never ends a line without its month
 export const dateShort = s => date(s, { day: 'numeric', month: 'short' }).replace(/\.$/, '');
 // A list in words: "a, b and c".
 export const and = list => new Intl.ListFormat(LOCALE[lang], { type: 'conjunction' }).format(list.map(String));

@@ -27,15 +27,14 @@ export function readHealth(text) {
   return out.steps || out.weight ? out : null;
 }
 
-export const HOME = () => `webapp://${location.host}${location.pathname.replace(/[^/]*$/, '')}`;
 const LINE = 'vorm steps  weight ';
 
 // Has to run right inside a tap, or the phone refuses. Says whether anything came in.
 export async function pasteHealth(ui) {
   let text = null;
-  try { text = await navigator.clipboard.readText(); } catch { ui.toast(t`Nothing was pasted. Tap the Paste bubble when your phone shows it.`); return false; }
+  try { text = await navigator.clipboard.readText(); } catch { ui.toast(t`Nothing was pasted. When your phone shows “Paste”, tap it.`); return false; }
   const got = readHealth(text);
-  if (!got) { ui.toast(t`There are no Health numbers to paste. Run the shortcut first.`); return false; }
+  if (!got) { ui.toast(t`There is nothing from Health to paste. Run the shortcut first.`); return false; }
   put(ui, got);
   return true;
 }
@@ -50,7 +49,7 @@ export function HealthSheet({ onClose }) {
   const copy = async (text, id) => { try { await navigator.clipboard.writeText(text); setCopied(id); } catch { ui.toast(t`Couldn't copy`); } };
   const Code = ({ text, id, children = text }) => html`<button class="copy" aria-label=${t`Copy`} onClick=${() => copy(text, id)}><code>${children}</code><${Icon} name=${copied === id ? 'check' : 'copy'}/></button>`;
   return html`<${Sheet} title=${t`Apple Health`} tall onClose=${onClose} foot=${html`<button class="btn" disabled=${isDemo()} onClick=${async () => { if (await pasteHealth(ui)) ui.go('today'); }}>${t`Paste from Health`}</button>`}>
-    <p class="note">${t`A web app can't read Health by itself, but a shortcut on your iPhone can. Build it once, it takes about three minutes. After that it is two taps a day.`}</p>
+    <p class="note">${t`Vorm can't read Health on its own, because iPhones only let apps from the App Store do that. But a shortcut can copy today's steps and weight for you. Building it takes about five minutes, once. After that, run it and tap Paste in Vorm.`}</p>
     <h3>${t`Build the shortcut`}</h3>
     <ol class="how">
       <li>${t`Open the Shortcuts app and tap +. Name it Vorm.`}</li>
@@ -58,11 +57,11 @@ export function HealthSheet({ onClose }) {
       <li>${t`Add “Find Health Samples” again. Type is Weight, Sort By Start Date, Latest First, Limit 1.`}</li>
       <li>${t`Add “Text” with this line. Where the two boxes are, insert the first and the second Health Samples, then tap each one and choose Value.`}<${Code} text=${LINE} id="line">vorm steps <i>${t`Health Samples`} 1</i> weight <i>${t`Health Samples`} 2</i><//></li>
       <li>${t`Add “Copy to Clipboard”.`}</li>
-      <li>${t`Add “Open URLs” with this address, so it brings you back here.`}<${Code} text=${HOME()} id="url"/></li>
+      <li>${t`Add “Open App” and choose Vorm, so you land back here. If Vorm isn't in that list, leave this step out and open Vorm yourself.`}</li>
     </ol>
     <h3>${t`Every day`}</h3>
-    <ol class="how"><li>${t`Run the shortcut, for example from a Home Screen button.`}</li><li>${t`Tap Paste from Health on Today.`}</li></ol>
-    <${Switch} id="health" label=${t`Show the paste button on Today`} checked=${s.settings.health} onChange=${v => change(x => { x.settings.health = v; })}/>
+    <ol class="how"><li>${t`Run the shortcut, for example with a button on your Home Screen.`}</li><li>${t`On Today, tap Paste next to your steps. Allow it if your phone asks.`}</li></ol>
+    <${Switch} id="health" label=${t`Show the Paste button on Today`} checked=${s.settings.health} onChange=${v => change(x => { x.settings.health = v; })}/>
     <p class="fine">${t`The menu names can differ a little between iOS versions.`}</p>
   <//>`;
 }

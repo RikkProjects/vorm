@@ -68,8 +68,8 @@ export function NumberSheet({ title, value, unit, whole, long, min = 0, max = 99
   <//>`;
 }
 
-// options: [[value, label], ...]
-export const Choice = ({ label, value, options, onPick, wrap }) => html`<div class=${`choice${wrap ? ' wrap' : ''}`} role="group" aria-label=${label}>${options.map(([v, name]) => html`<button key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${name}</button>`)}</div>`;
+// options: [[value, label], ...]. A list as the value: several can be on, and full means no more fit.
+export const Choice = ({ label, value, options, onPick, wrap, full }) => html`<div class=${`choice${wrap ? ' wrap' : ''}`} role="group" aria-label=${label}>${options.map(([v, name]) => { const on = Array.isArray(value) ? value.includes(v) : value === v; return html`<button key=${v} aria-pressed=${on} disabled=${full && !on} onClick=${() => onPick(v)}>${name}</button>`; })}</div>`;
 
 export const Switch = ({ id, label, note, checked, onChange }) => html`<label class="row switch" for=${id}><span class="grow"><b>${label}</b>${note && html`<small>${note}</small>`}</span><input type="checkbox" id=${id} checked=${checked} onChange=${e => onChange(e.target.checked)}/></label>`;
 

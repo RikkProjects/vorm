@@ -91,11 +91,11 @@ export function ScanSheet({ onCode, onClose }) {
       stream = s; video.current.srcObject = s;
       await video.current.play().catch(() => {});
       look();
-    }).catch(e => !gone && setProblem(e.name === 'NotAllowedError' ? t`Vorm may not use the camera. Allow it in the iPhone's settings for Safari, or type the number.` : t`The camera did not start. Type the number under the bars instead.`));
+    }).catch(e => !gone && setProblem(e.name === 'NotAllowedError' ? t`Vorm isn't allowed to use the camera. Allow it in your iPhone's settings under Safari, or type the number.` : t`The camera didn't start. Type the number under the barcode instead.`));
     return () => { gone = true; clearTimeout(timer); stream?.getTracks().forEach(x => x.stop()); };
   }, []);
   return html`<${Sheet} title=${t`Scan a barcode`} onClose=${onClose}>
-    ${problem ? html`<p class="empty">${problem}</p>` : html`<div class="camera"><video ref=${video} playsinline muted aria-label=${t`Camera picture`}/><i/></div><p class="note mid">${t`Hold the bars inside the frame, about a hand's width away.`}</p>`}
-    <button class="btn quiet" onClick=${() => ui.stack('number', { title: t`Number under the bars`, value: null, unit: '', whole: true, long: true, max: 1e14, save: t`Look it up`, onSave: (n, text) => done(text) })}>${t`Type the number`}</button>
+    ${problem ? html`<p class="empty">${problem}</p>` : html`<div class="camera"><video ref=${video} playsinline muted aria-label=${t`Camera picture`}/><i/></div><p class="note mid">${t`Hold the barcode inside the frame, about 15 cm from the camera.`}</p>`}
+    <button class="btn quiet" onClick=${() => ui.stack('number', { title: t`Number under the barcode`, value: null, unit: '', whole: true, long: true, max: 1e14, save: t`Look it up`, onSave: (n, text) => done(text) })}>${t`Type the number`}</button>
   <//>`;
 }

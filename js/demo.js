@@ -3,7 +3,7 @@ import { EX } from './exercises.js';
 import { noGear, DIALS } from './gear.js';
 import { makePlan, foodFor } from './coach.js';
 import { FOODS, IDEAS, scaled } from './foods.js';
-import { MEALS, addDays, diffDays, ymd, weekOf, walkMinutes, readyDay, portionOf } from './logic.js';
+import { MEALS, addDays, diffDays, ymd, weekOf, cardioOf, readyDay, portionOf } from './logic.js';
 
 const START = '2027-01-04';
 let TODAY = '2027-01-25';                                    // Monday of week 4, or the day in ?demo=2027-01-26
@@ -13,7 +13,7 @@ function make() {
   const g = noGear();
   const s = {
     v: 3, ready: true,
-    profile: { name: 'Alex', sex: 'm', age: 34, height: 182, weight: 90, goalWeight: 82, goal: 'lose', level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: { bench: { kg: 80, r: 3 } } },
+    profile: { name: 'Alex', sex: 'm', age: 34, height: 182, weight: 90, goalWeight: 82, goal: 'lose', wishes: [], level: 1, days: [0, 2, 4], minutes: 60, activity: 0, known: { bench: { kg: 80, r: 3 } } },
     gear: { ...g, have: ['barbell', 'ezbar', 'rack', 'bench', 'pullup', 'pushboard', 'dumbbells', 'treadmill'], plates: { ...g.plates, 20: 2, 15: 6, 10: 2, 5: 4 }, db: { n: 1, list: [...DIALS.ten] } },
     settings: { startDate: START, startWeight: 90, notes: { bench: 'Safety bars in hole 7, thumbs on the rings.' } }, days: {}, sessions: [],
   };
@@ -26,7 +26,7 @@ function make() {
     d.steps = last ? 3400 : 6200 + Math.round((Math.sin(i * 1.7) + 1) * 1400 / 100) * 100;
     d.food = MEALS.filter((m, k) => !last || k < 2).flatMap((m, k) => food(m, (i + k) % 2, last || (i + k) % 5 ? 1 : 1.1));
     if (last) continue;
-    if (D.type === 'walk') s.sessions.push({ id: `w${i}`, type: 'walk', kind: s.plan.cardio, date, start: i, mins: walkMinutes(week.n) });
+    if (D.type === 'walk') s.sessions.push({ id: `w${i}`, type: 'walk', kind: s.plan.cardio, date, start: i, mins: cardioOf(s, week).mins });
     if (D.type === 'lift') {
       // Follows the plan, sometimes a rep better, sometimes a rep short.
       const lifts = Object.fromEntries(readyDay(s, di, week, date).map((it, k) => {

@@ -28,7 +28,7 @@ const SHEETS = {
 
 // True on an iPhone when the page is open in Safari instead of from its Home Screen icon.
 const inSafari = 'standalone' in navigator && !navigator.standalone;
-const Banner = () => (isDemo() ? html`<p class="demo">${t`Preview with sample data. Nothing you tap here is saved.`}</p>` : inSafari && html`<p class="demo">${t`Not installed yet: tap Share, then Add to Home Screen. Log everything in that app, because Safari keeps its own separate copy.`}</p>`);
+const Banner = () => (isDemo() ? html`<p class="demo">${t`This is a preview with sample data. Nothing you do here is saved.`}</p>` : inSafari && html`<p class="demo">${t`Vorm isn't on your Home Screen yet. Tap Share, then Add to Home Screen, and use it from there. Safari keeps its own separate data.`}</p>`);
 
 // hello: how a Spotify sign-in ended, when the app was opened by one.
 function App({ hello }) {
@@ -69,7 +69,7 @@ function App({ hello }) {
   useEffect(() => {
     const sw = navigator.serviceWorker;
     if (isDemo() || !sw?.controller) return;
-    const ready = () => ui.toast(t`Vorm was updated`, () => { flush(); location.reload(); }, t`Reload`);
+    const ready = () => ui.toast(t`A new version of Vorm is ready`, () => { flush(); location.reload(); }, t`Reload`);
     sw.addEventListener('controllerchange', ready);
     return () => sw.removeEventListener('controllerchange', ready);
   }, [ui]);

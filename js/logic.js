@@ -2,7 +2,8 @@
 import { EX } from './exercises.js';
 import { loadsFor, usesBar, barWeight, ladder, fit, stepUp, stepDown } from './loads.js';
 import { oneRepMax, bestMax, maxHistory, startOf } from './strength.js';
-import { t, tr, fmt, kg as kgText, signed, dayName, dateShort, parse, and } from './i18n.js';
+import { intervalsFor, cardioName } from './coach.js';
+import { t, tr, fmt, kg as kgText, unit, signed, dayName, dateShort, parse, and } from './i18n.js';
 
 export { oneRepMax, bestMax, maxHistory };
 
@@ -25,7 +26,18 @@ export function weekOf(startDate, date) {
   const n = Math.floor(days / 7) + 1, inBlock = (n - 1) % WEEKS + 1;
   return { n, inBlock, block: Math.floor((n - 1) / WEEKS) + 1, easy: inBlock === EASY_WEEK };
 }
-export const walkMinutes = week => (!week || week <= 2 ? 30 : week <= 4 ? 40 : 45);
+
+/* ---------- cardio ---------- */
+
+// Easy cardio gets longer over the first weeks. Running is harder on your legs, so it starts shorter.
+export const easyMinutes = (n, kind) => (kind === 'run' ? [20, 25, 30] : [30, 40, 45])[!n || n <= 2 ? 0 : n <= 4 ? 1 : 2];
+// The cardio of a day: what kind, how long, and the rounds when it is a day for intervals. The easy week has easy cardio only.
+export function cardioOf(s, week, hard) {
+  const rounds = hard && !week?.easy ? intervalsFor(s.profile, week?.n) : null;
+  return { kind: s.plan.cardio, rounds, mins: rounds?.mins ?? easyMinutes(week?.n, s.plan.cardio) };
+}
+// The parts of an interval workout, one after the other.
+export const partsOf = r => [{ kind: 'warm', secs: r.warm * 60 }, ...Array.from({ length: r.rounds }, (_, i) => [{ kind: 'hard', secs: r.hard * 60, n: i + 1 }, { kind: 'easy', secs: r.easy * 60, n: i + 1 }]).flat().slice(0, -1), { kind: 'cool', secs: r.cool * 60 }];
 
 // In the easy week you eat what you burn, so the food target goes up by what you were cutting.
 export function targetsFor(s, date) {
@@ -91,7 +103,7 @@ export function nextSets(item, s, { date, easy } = {}) {
   const last = past.at(-1)?.lifts[id], moved = last?.range && Math.abs(last.range[1] - hi) > 2 && !isBody(L);
   if (!last || moved) {
     const from = startOf(item, s);
-    return give('start', moved ? t`Your rep range changed, so the weight is set again from your best sets.` : timed ? t`First time. Stop when you can't hold the position well.` : !from.kg ? t`First time. Stop each set with one or two reps left.` : from.guess ? t`First time, so this is a careful guess. If a set feels too easy, go one step heavier for the next.` : t`Your starting weight, worked out from what you can lift.`, Array.from({ length: n }, () => row(from.kg, from.r)));
+    return give('start', moved ? t`Your plan has a new number of reps, so the weight is worked out again from your best sets.` : timed ? t`First time: stop when you can't hold the position well any more.` : !from.kg ? t`First time: stop each set when you could still do one or two more reps.` : from.guess ? t`First time, so this weight is a careful guess. If a set feels too easy, go a little heavier on the next one.` : t`Your starting weight, based on what you told Vorm you can lift.`, Array.from({ length: n }, () => row(from.kg, from.r)));
   }
 
   const said = last.left == null ? SPARE : Math.min(4, last.left);
@@ -100,13 +112,13 @@ export function nextSets(item, s, { date, easy } = {}) {
   // You answer for the last set. Earlier sets had at least that much left, so "none left" only holds back the last one.
   const leftIn = i => (i < done.length - 1 ? Math.max(said, SPARE) : said);
 
-  if (easy) return give('easy', t`Easy week: same weights, fewer sets, and stop well before it gets hard.`, Array.from({ length: n }, (_, i) => ({ ...row(fit(was(i).kg, loads), Math.max(lo, was(i).r - (timed ? 10 : 2))), s: was(i) })));
+  if (easy) return give('easy', t`Easy week: same weights, fewer sets. Stop each set well before it gets hard.`, Array.from({ length: n }, (_, i) => ({ ...row(fit(was(i).kg, loads), Math.max(lo, was(i).r - (timed ? 10 : 2))), s: was(i) })));
 
   if (isBody(L)) {
     const rows = Array.from({ length: n }, (_, i) => ({ ...row(fit(was(i).kg, loads), Math.min(hi, was(i).r + (timed ? 5 : 1))), s: was(i) }));
     const list = done.map(x => x.r).join(', ');
-    if (done.length >= Math.min(2, n) && done.every(x => x.r >= hi)) return give('harder', timed ? t`Every set reached ${hi} seconds. To make it harder: ${tr(L.harder)}.` : t`Every set reached ${hi} reps. To make it harder: ${tr(L.harder)}.`, rows);
-    return give('reps', timed ? t`Beat last time: ${list} seconds.` : t`Beat last time: ${list}.`, rows);
+    if (done.length >= Math.min(2, n) && done.every(x => x.r >= hi)) return give('harder', timed ? t`You held every set for ${hi} seconds. To make it harder: ${tr(L.harder)}.` : t`You did ${hi} reps in every set. To make it harder: ${tr(L.harder)}.`, rows);
+    return give('reps', timed ? t`Try to beat last time: ${list} seconds.` : t`Try to beat last time: ${list}.`, rows);
   }
 
   const longGap = date && diffDays(past.at(-1).date, date) > 21;
@@ -132,22 +144,22 @@ export function nextSets(item, s, { date, easy } = {}) {
   rows = rows.map(r => (r.kg <= limit ? r : { ...row(limit, r.s.kg === limit ? r.s.r : clamp(repsAt(r.s.kg, r.s.r, SPARE, limit), lo, CAP), 'hold', r.s.kg), s: r.s }));
 
   const at = code => rows.map((r, k) => (r.code === code ? k + 1 : 0)).filter(Boolean), one = code => kgText(rows.find(r => r.code === code).kg), end = rows.at(-1);
-  if (at('back').length) return give('back', t`It has been more than three weeks, so start one step lighter: ${kgText(rows[0].kg)}.`, rows);
+  if (at('back').length) return give('back', t`The last time was more than three weeks ago, so start a little lighter: ${kgText(rows[0].kg)}.`, rows);
   if (at('up').length) {
     const up = at('up');
-    return give('up', up.length === n ? t`Every set moves up to ${one('up')}.` : up.length === 1 ? t`Set ${up[0]} moves up to ${one('up')}. The rest stay where they are.` : t`Sets ${and(up)} move up to ${one('up')}. The rest stay where they are.`, rows);
+    return give('up', up.length === n ? t`Every set goes up to ${one('up')}.` : up.length === 1 ? t`Set ${up[0]} goes up to ${one('up')}. The others stay the same.` : t`Sets ${and(up)} go up to ${one('up')}. The others stay the same.`, rows);
   }
-  if (at('down').length) return give('down', t`Down to ${one('down')} after two sessions under ${lo} reps.`, rows);
-  if (at('again').length) return give('again', t`Same weights again. Last time a set fell under ${lo} reps.`, rows);
-  if (at('max').length === n) return give('max', usesBar(id) ? t`That is every plate you own, so keep adding reps.` : t`This is your heaviest weight, so keep adding reps.`, rows);
+  if (at('down').length) return give('down', t`Twice in a row you got fewer than ${lo} reps, so the weight goes down to ${one('down')}.`, rows);
+  if (at('again').length) return give('again', t`Same weights again, because one set had fewer than ${lo} reps last time.`, rows);
+  if (at('max').length === n) return give('max', usesBar(id) ? t`All your plates are on the bar, so add reps instead.` : t`This is the heaviest weight you have, so add reps instead.`, rows);
   const up = stepUp(end.kg, loads);
-  return give('hold', L.own && !end.kg ? t`Same again. A set moves up to ${kgText(up)} once it reaches ${end.goal} reps.` : up == null ? t`Same weights. Add a rep where you can.` : t`Same weights. ${end.goal} reps at ${kgText(end.kg)} move a set up to ${kgText(up)}.`, rows);
+  return give('hold', L.own && !end.kg ? t`Same as last time. Once you do ${end.goal} reps in a set, it goes up to ${kgText(up)}.` : up == null ? t`Same weights. Add a rep where you can.` : t`Same weights. Once you do ${end.goal} reps with ${kgText(end.kg)}, the set goes up to ${kgText(up)}.`, rows);
 }
 
 // One exercise, ready to show or start: its sets, the reason for them, and the warm-up.
 export function ready(item, s, { date, week } = {}) {
   const L = EX[item.id];
-  const next = item.test ? { code: 'test', text: t`Test day. Warm up well, set the safety bars, then one all-out set with clean reps.`, sets: [{ kg: fit(item.kg, loadsFor(item.id, s.gear)), r: 5, goal: null, was: null }] }
+  const next = item.test ? { code: 'test', text: t`Test day. Warm up well and set the safety bars. Then do one set with as many clean reps as you can.`, sets: [{ kg: fit(item.kg, loadsFor(item.id, s.gear)), r: 5, goal: null, was: null }] }
     : nextSets(item, s, { date, easy: week?.easy });
   const heat = usesBar(item.id) && L.main ? ladder(next.sets.map(x => x.kg), barWeight(item.id, s.gear), s.gear.plates, true).heat : [];
   return { ...item, code: next.code, text: next.text, plan: next.sets, heat };
@@ -231,26 +243,27 @@ export function liftsFalling(s) {
 
 export const PORTION = { kcal: 240, c: 60 };          // one portion of carbs, the step the check-in changes food by
 // How fast body weight should fall, in kilos a week. Below zero means gaining.
-export const PACE = { lose: [0.3, 0.8], build: [-0.4, -0.1], strong: [-0.25, 0.25], fit: [-0.25, 0.25] };
+export const PACE = { lose: [0.3, 0.8], recomp: [-0.1, 0.5], build: [-0.4, -0.1], strong: [-0.25, 0.25], stamina: [-0.25, 0.25], fit: [-0.25, 0.25] };
 
 export function checkin(s, date) {
   const w = weekOf(s.settings.startDate, date), mon = monday(date), goal = s.profile.goal;
-  if (!w || w.n < 4) return { code: 'early', title: t`Too early to judge`, text: goal === 'lose' ? t`Weeks 1 and 2 are mostly water. The first real check-in is at the end of week 4.` : t`The first real check-in is at the end of week 4.` };
+  if (!w || w.n < 4) return { code: 'early', title: t`Too early to judge`, text: goal === 'lose' ? t`In the first two weeks you mostly lose water. The first real check-in comes at the end of week 4.` : t`The first real check-in comes at the end of week 4.` };
   const now = weekAverage(s.days, mon), before = weekAverage(s.days, addDays(mon, -14));
-  if (before.n < 3) return { code: 'data', title: t`Not enough weigh-ins`, text: t`This compares with two weeks ago, and that week has fewer than three weigh-ins. Keep weighing in on at least three mornings a week.` };
-  if (now.n < 3) return { code: 'data', title: t`${3 - now.n} more weigh-ins this week`, text: t`Weigh yourself on at least three mornings, then the check-in can compare this week with two weeks ago.` };
+  if (before.n < 3) return { code: 'data', title: t`Not enough weigh-ins`, text: t`To compare, Vorm needs three weigh-ins from two weeks ago, and there are fewer. Weigh yourself on at least three mornings a week from now on.` };
+  if (now.n < 3) return { code: 'data', title: t`${3 - now.n} more weigh-ins this week`, text: t`Weigh yourself on at least three mornings, so this week can be compared with two weeks ago.` };
 
   const rate = (before.avg - now.avg) / 2, [slow, fast] = PACE[goal], waist = waistChange(s.days, date), { kcal, floor = 2000 } = s.settings.targets;
   const base = { rate, now: now.avg, before: before.avg };
   const pace = Math.abs(rate) < 0.05 ? t`Your weight is steady.` : rate > 0 ? t`You are losing ${kgText(rate, 1)} a week.` : t`You are gaining ${kgText(-rate, 1)} a week.`;
   const more = why => ({ ...base, code: 'more', change: 1, title: t`Eat a little more`, text: `${pace} ${why}` }), same = why => ({ ...base, code: 'same', change: 0, title: t`Change nothing`, text: why ? `${pace} ${why}` : pace });
 
-  if (rate > fast) return more(goal === 'lose' ? t`That is faster than the plan wants, and it puts muscle at risk.` : t`You need more food than this to reach your goal.`);
-  if (goal !== 'build' && liftsFalling(s)) return more(t`Your lifts have dropped twice in a row, so you need more fuel.`);
-  if (rate >= slow) return same(t`That is right on plan.`);
-  if (goal === 'lose' && waist?.change < 0) return same(t`The scale is slow, but your waist is down ${fmt(-waist.change, 1)} cm. You are losing fat and holding muscle.`);
+  if (rate > fast) return more(goal === 'lose' ? t`That is faster than planned, and you could lose muscle.` : goal === 'recomp' ? t`That is faster than planned. With a little more food your body can build muscle too.` : t`You need more food than this to reach your goal.`);
+  if (goal !== 'build' && liftsFalling(s)) return more(t`Your strength has dropped twice in a row, so you need more food.`);
+  if (rate >= slow) return same(t`That is exactly as planned.`);
+  if (goal === 'lose' && waist?.change < 0) return same(t`That is slow, but your waist is ${fmt(-waist.change, 1)} cm smaller. You are losing fat and keeping your muscle.`);
+  if (goal === 'recomp' && waist?.change < 0) return same(t`At the same time your waist is ${fmt(-waist.change, 1)} cm smaller. You are losing fat and building muscle.`);
   if (kcal - PORTION.kcal < floor) return { ...base, code: 'steps', change: 0, title: t`Walk more`, text: `${pace} ${t`Your calories are already low, so add 2,000 steps a day.`}` };
-  return { ...base, code: 'less', change: -1, title: t`Eat a little less`, text: `${pace} ${goal === 'lose' ? t`That is slower than the plan wants, and your waist is not shrinking.` : t`That is faster than the plan wants, so some of it is fat.`}` };
+  return { ...base, code: 'less', change: -1, title: t`Eat a little less`, text: `${pace} ${goal === 'lose' ? t`That is slower than planned, and your waist isn't getting smaller.` : goal === 'recomp' ? t`Your waist isn't getting smaller, so some of it is fat.` : t`That is faster than planned, so some of it is fat.`}` };
 }
 
 /* ---------- plain-text summary to paste into Claude ---------- */
@@ -270,7 +283,7 @@ export function summaryText(s, date) {
   const steps = dates.map(d => s.days[d]?.steps).filter(n => n > 0);
   if (steps.length) lines.push(t`Steps: average ${Math.round(mean(steps))} over ${steps.length} days`);
   for (const x of s.sessions.filter(x => x.date >= mon && x.date <= dates[6]).sort((x, y) => (x.date < y.date ? -1 : 1))) {
-    if (x.type === 'walk') { lines.push(`${dayName(x.date)}: ${t`cardio, ${x.mins} minutes`}`); continue; }
+    if (x.type === 'walk') { lines.push(`${dayName(x.date)}: ${cardioName(x.kind, x.hard)}, ${unit(x.mins, 'min')}`); continue; }
     lines.push(`${dayName(x.date)}: ${Object.entries(x.lifts).map(([id, l]) => `${tr(EX[id].short)} ${setsText(id, l.sets)}${l.left != null ? ` (${t`${l.left === 4 ? '4+' : l.left} left`})` : ''}`).join('; ')}`);
   }
   return lines.join('\n');

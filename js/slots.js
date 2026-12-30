@@ -1,4 +1,5 @@
 // The building blocks of a training week: which exercises fit a place in a workout, and the ways to split a week.
+import { favour } from './wishes.js';
 
 // For every place, the exercises that fit it, best first. After each | come the ones for when nothing before it is there.
 const LISTS = {
@@ -28,7 +29,11 @@ const LISTS = {
   calves: 'calfm bbcalf calf seatcalf',
   core: 'plank hangknee deadbug cablecrunch hipraise rollout sideplank aircrunch pallof crosscrunch crunch',
   back: 'hyper birddog superman',
-  jump: 'hops', balance: 'balance',
+  balance: 'balance',
+  // For wishes. What you can't do yet comes after an easier version of it.
+  pulls: 'pull chin bandchin negchin | pulldown closepull bandpull bodyrow | packrow bandfly | | superman',
+  pushes: 'push pushfeet closepush highpush | bandpress',
+  jumps: 'jumpsquat hops', smalljump: 'hops',
 };
 export const PLACES = Object.fromEntries(Object.entries(LISTS).map(([k, l]) => [k, l.split('|').map(x => x.split(' ').filter(Boolean))]));
 
@@ -44,7 +49,7 @@ export const SPLITS = { full: 'Full body', mixed: 'Upper, lower and full body', 
 
 // The ways to split a week for this person, the best fit first. A day is its name and its big lifts, most important first.
 // :l is the lighter day of a lift that is trained twice.
-export function splitsFor({ days, focus = 'even', sex, goal: aim, level = 1 }) {
+export function splitsFor({ days, focus = 'even', wishes = [], minutes, sex, goal: aim, level = 1 }) {
   const goal = aim === 'strong' && !level ? 'build' : aim;                          // a second heavy day comes once the lifts are learned
   const n = days.length, hips = focus === 'glutes' || (sex === 'f' && focus === 'even' && goal !== 'strong'), arms = focus === 'upper' || focus === 'arms', hip = hips ? 'thrust' : 'hinge2';
   const topFirst = ([name, ...p]) => (arms ? [name, ...p.filter(x => /push|pull/.test(x)), ...p.filter(x => !/push|pull/.test(x))] : [name, ...p]);
@@ -62,5 +67,7 @@ export function splitsFor({ days, focus = 'even', sex, goal: aim, level = 1 }) {
     6: { ppl: [push[0], pull[0], legs[0], push[1], pull[1], legs[1]], ul: turn('ULULUL') },
   }[Math.max(2, Math.min(6, n))];
   const close = days.some((d, i) => days[i + 1] === d + 1), first = n === 3 && close ? 'mixed' : (n === 4 || n === 5) && (focus !== 'even') ? (n === 4 ? 'mixed' : 'ul') : Object.keys(all)[0];
-  return [first, ...Object.keys(all).filter(k => k !== first)].map(key => ({ key, days: all[key] }));
+  // The first wish has the last word.
+  const wished = week => [...wishes].reverse().reduce((w, x) => favour(w, days, x, minutes), week);
+  return [first, ...Object.keys(all).filter(k => k !== first)].map(key => ({ key, days: wished(all[key]) }));
 }
