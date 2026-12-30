@@ -56,6 +56,14 @@ test('the offline copy has every file, and nothing that is gone', () => {
   for (const [dir, end] of [['js/', '.js'], ['js/lang/', '.js'], ['fonts/', '.woff2'], ['icons/', '.png'], ['vendor/', '.js'], ['img/', '.webp'], ['img/gear/', '.webp']]) for (const f of fs.readdirSync(new URL(dir, root))) if (f.endsWith(end)) assert.ok(files.includes(dir + f), `${dir}${f} is not in sw.js`);
 });
 
+test('every language has its own video of how to add Vorm to the Home Screen', () => {
+  for (const l of ['en', 'et', 'ru']) {
+    const film = fs.readFileSync(new URL(`video/install-${l}.mp4`, root)), at = x => film.indexOf(x);
+    assert.ok(film.length > 200e3 && film.length < 2.5e6, `${l}: ${film.length}`); assert.ok(at('moov') > 0 && at('moov') < at('mdat'), `${l}: has to be able to start before it is all there`);
+    assert.ok(fs.statSync(new URL(`video/install-${l}.jpg`, root)).size < 150e3, l);
+  }
+});
+
 const old = {                                               // what version 1 saved
   v: 1, savedAt: 5, settings: { startDate: START, height: 185, startWeight: 95, goalWeight: 85, bar: 20, curlBar: 8, targets: { kcal: 2300, p: 180, f: 75, c: 225, steps: 7000 }, notes: { benchH: 'Safety bars in hole 7' } },
   foods: [{ id: 'x1', name: 'Own bread', kcal: 250, p: 9, f: 3, c: 45, g: 40 }],

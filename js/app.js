@@ -2,7 +2,7 @@
 import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { load, flush, today, keepStorage, isDemo, useStore } from './store.js';
 import { t } from './i18n.js';
-import { UI, Toast, NumberSheet, android } from './ui.js';
+import { UI, Toast, NumberSheet } from './ui.js';
 import { Icon, loadArt } from './graphics.js';
 import { Setup, KnownSheet, EditSheet, ReplanSheet } from './setup.js';
 import { Today } from './today.js';
@@ -14,6 +14,7 @@ import { Food, AddFoodSheet, AmountSheet, NewFoodSheet, QuickAddSheet, ScanSheet
 import { Progress, HistorySheet, WeighinsSheet, TextSheet } from './progress.js';
 import { ProfileSheet } from './profile.js';
 import { HealthSheet } from './health.js';
+import { Banner, InstallSheet } from './install.js';
 import { MusicSheet, MusicCodeSheet, comeBack } from './music.js';
 
 const TABS = { today: [() => t`Today`, Today], train: [() => t`Workout`, Train], food: [() => t`Food`, Food], progress: [() => t`Progress`, Progress] };
@@ -23,18 +24,8 @@ const SHEETS = {
   plan: PlanSheet, slot: SlotSheet, swap: SwapSheet, library: LibrarySheet, sets: SetsSheet, why: WhySheet,
   addFood: AddFoodSheet, amount: AmountSheet, newFood: NewFoodSheet, quickAdd: QuickAddSheet, scan: ScanSheet,
   history: HistorySheet, weighins: WeighinsSheet,
-  profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, music: MusicSheet, musicCode: MusicCodeSheet,
+  profile: ProfileSheet, edit: EditSheet, known: KnownSheet, replan: ReplanSheet, health: HealthSheet, install: InstallSheet, music: MusicSheet, musicCode: MusicCodeSheet,
 };
-
-// True on an iPhone when the page is open in a browser instead of from its Home Screen icon. The two keep separate data, so on the
-// very first screen it has to say so before anyone answers a question. Android keeps the data together, so there it is only a tip.
-const inSafari = 'standalone' in navigator && !navigator.standalone, inChrome = android && !matchMedia('(display-mode: standalone)').matches;
-function Banner({ first }) {
-  const text = isDemo() ? t`This is a preview with sample data. Nothing you do here is saved.`
-    : inSafari ? (first ? t`Do this first: in Safari, tap Share (it can be behind the three dots), then Add to Home Screen. Open Vorm from there, because what you enter here doesn't come along.` : t`Vorm isn't on your Home Screen yet. Tap Share, then Add to Home Screen, and use it from there. Safari keeps its own separate data.`)
-      : inChrome && first && t`To use Vorm like any other app, open the browser menu and tap Add to Home screen.`;
-  return text && html`<p class=${`demo${first && !isDemo() ? ' first' : ''}`}>${text}</p>`;
-}
 
 // hello: how a Spotify sign-in ended, when the app was opened by one.
 function App({ hello }) {

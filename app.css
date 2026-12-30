@@ -68,6 +68,9 @@ small.in { display: inline; }
 .cap { height: env(safe-area-inset-top, 0px); background: #000; }
 .page { overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 var(--side) 32px; scrollbar-width: none; }
 .demo { margin: 0 calc(-1 * var(--side)); padding: 8px var(--side); background: var(--s2); color: var(--ink2); font-size: 13px; text-align: center; text-wrap: balance; }
+.hint { display: flex; align-items: center; gap: 12px; width: calc(100% + 2 * var(--side)); text-align: left; } .full .hint { width: 100%; } .hint > span:first-child { flex: 1; }
+.hint i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--fill); color: var(--on-fill); font-size: 18px; font-weight: 740; }
+.clip { display: block; width: auto; height: min(62vh, 640px); aspect-ratio: 9 / 16; margin: 0 auto 18px; border-radius: 22px; background: #000; box-shadow: 0 0 0 1px var(--line); }
 .dock { position: relative; z-index: 4; }
 nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding: 5px 6px max(5px, calc(var(--low) - 10px)); }
 nav button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 5px 0 4px; font-size: 11.5px; font-weight: 560; color: var(--ink3); border-radius: 12px; }
