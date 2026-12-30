@@ -1,7 +1,7 @@
 // Everything is saved on this phone: localStorage first (instant), IndexedDB as a second copy.
 import { useEffect, useState } from '../vendor/preact-htm.js';
-import { TARGETS } from './plan.js';
-import { ymd, monday } from './logic.js';
+import { TARGETS, STOCK, DIALS, LIFTS } from './plan.js';
+import { ymd, monday, fit, loadsFor } from './logic.js';
 
 const KEY = 'vorm';
 const PLAN_START = '2027-01-04';
@@ -17,27 +17,42 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 export function blank() {
   const mon = monday(today());
   return {
-    v: 1, savedAt: 0,
+    v: 2, savedAt: 0,
     settings: {
       startDate: mon > PLAN_START ? mon : PLAN_START,
       startWeight: null, goalWeight: null, height: null,      // asked once, kept on the phone
       targets: { ...TARGETS },
-      bar: 20, curlBar: 10, plates: [25, 20, 15, 10, 5, 2.5, 1.25],
-      restMain: 150, restOther: 75, sound: true, starts: {}, adjusted: null,
+      bar: 20, curlBar: 10, stock: { ...STOCK }, dial: [...DIALS.ten],
+      restMain: 150, restOther: 75, sound: true, theme: 'dark', starts: {}, notes: {}, adjusted: null,
     },
     foods: [], days: {}, sessions: [], draft: null,
   };
 }
 
-// Fills in anything missing, so an old or partial backup still opens.
+// Fills in anything missing and brings version 1 data up to date, so old saves and backups still open.
 export function tidy(raw) {
   const b = blank();
   if (!raw || typeof raw !== 'object') return b;
-  const s = { ...b, ...raw, settings: { ...b.settings, ...raw.settings } };
-  s.settings.targets = { ...b.settings.targets, ...raw.settings?.targets };
+  const s = { ...b, ...raw, v: 2, settings: { ...b.settings, ...raw.settings } }, set = s.settings;
+  set.targets = { ...b.settings.targets, ...raw.settings?.targets };
+  delete set.plates;                                        // version 1 only knew which sizes you had, not how many
+  if (!set.stock || typeof set.stock !== 'object') set.stock = { ...STOCK };
+  if (!Array.isArray(set.dial) || !set.dial.length) set.dial = [...DIALS.ten];
+  if (!set.notes || typeof set.notes !== 'object') set.notes = {};
   for (const k of ['foods', 'sessions']) if (!Array.isArray(s[k])) s[k] = [];
   if (!s.days || typeof s.days !== 'object') s.days = {};
+  s.sessions = s.sessions.filter(x => x && (x.type === 'walk' || x.lifts)).map(x => (x.lifts ? { ...x, lifts: Object.fromEntries(Object.entries(x.lifts).filter(([id]) => LIFTS[id])) } : x));
+  if (s.draft?.type === 'lift') s.draft = newDraft(s.draft, set);
   return s;
+}
+
+// A workout that was open during the update keeps its logged sets.
+function newDraft(d, settings) {
+  const items = (d.items ?? []).filter(i => LIFTS[i.id]).map(i => (i.sets ? i : {
+    id: i.id, test: !!i.test, left: i.left ?? null, heat: [], text: '',
+    sets: (i.log ?? []).map(x => (x ? { kg: x.kg, r: x.r, goal: null, done: true } : { kg: fit(i.kg ?? 0, loadsFor(i.id, settings)), r: LIFTS[i.id].aim, goal: null, done: false })),
+  })).filter(i => i.sets.length);
+  return items.length ? { ...d, items, open: Math.min(Math.max(0, d.open ?? 0), items.length - 1) } : null;
 }
 
 /* ---------- IndexedDB, tiny wrapper ---------- */

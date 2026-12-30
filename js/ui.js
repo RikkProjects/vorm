@@ -1,4 +1,4 @@
-// Shared pieces: sheets, the number pad, toasts, bars, sound and keeping the screen on.
+// Shared pieces: sheets, the number pad, choices, toasts, bars, sound, haptics and keeping the screen on.
 import { html, createContext, useContext, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icon } from './graphics.js';
 import { fmt } from './logic.js';
@@ -7,7 +7,7 @@ import { get, isDemo } from './store.js';
 export const UI = createContext(null);
 export const useUI = () => useContext(UI);
 
-export function Sheet({ title, tall, onClose, children, foot }) {
+export function Sheet({ title, tall, onClose, children, foot, lead }) {
   const box = useRef(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -19,7 +19,7 @@ export function Sheet({ title, tall, onClose, children, foot }) {
   }, []);
   return html`<div class="veil" onClick=${e => e.target === e.currentTarget && onClose()}>
     <section class=${`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${box}>
-      <header><h2>${title}</h2><button class="icon-btn" aria-label="Close" onClick=${onClose}><${Icon} name="close"/></button></header>
+      <header>${lead}<h2>${title}</h2><button class="icon-btn solid" aria-label="Close" onClick=${onClose}><${Icon} name="close"/></button></header>
       <div class="sheet-body">${children}</div>
       ${foot && html`<footer>${foot}</footer>`}
     </section>
@@ -59,8 +59,8 @@ export function NumberSheet({ title, value, unit, whole, min = 0, max = 99999, n
   });
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', whole ? null : '.', '0', 'back'];
   return html`<${Sheet} title=${title} onClose=${onClose}>
-    <p class="readout" aria-live="polite"><output class=${fresh ? 'fresh' : ''}>${text || '0'}</output> ${unit}</p>
-    <p class=${error ? 'note error' : 'note'}>${error || note || ' '}</p>
+    <p class="readout" aria-live="polite"><output class=${fresh ? 'fresh' : ''}>${text || '0'}</output><span>${unit}</span></p>
+    <p class=${error ? 'note mid error' : 'note mid'}>${error || note || ' '}</p>
     <div class="keys">${keys.map(k => k == null ? html`<span/>` : html`<button key=${k} aria-label=${k === 'back' ? 'Delete' : k === '.' ? 'Decimal point' : k} onClick=${() => press(k)}>${k === 'back' ? html`<${Icon} name="back"/>` : k}</button>`)}</div>
     <div class="pair">
       ${onClear && html`<button class="btn quiet" onClick=${() => { onClear(); onClose(); }}>Clear</button>`}
@@ -69,20 +69,25 @@ export function NumberSheet({ title, value, unit, whole, min = 0, max = 99999, n
   <//>`;
 }
 
-export function Meter({ name, value, target, unit = 'g', strong }) {
+// options: [[value, label], ...]
+export const Choice = ({ label, value, options, onPick, wrap }) => html`<div class=${`choice${wrap ? ' wrap' : ''}`} role="group" aria-label=${label}>${options.map(([v, name]) => html`<button key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${name}</button>`)}</div>`;
+
+export const Switch = ({ id, label, note, checked, onChange }) => html`<label class="row switch" for=${id}><span class="grow"><b>${label}</b>${note && html`<small>${note}</small>`}</span><input type="checkbox" id=${id} checked=${checked} onChange=${e => onChange(e.target.checked)}/></label>`;
+
+export function Meter({ name, value, target, unit = 'g', main }) {
   const share = target ? value / target : 0;
-  return html`<div class=${`meter${strong ? ' strong' : ''}`}>
-    <span>${name}</span><span class="num"><b>${fmt(Math.round(value))}</b> of ${fmt(target)} ${unit}</span>
-    <div class="track" role="progressbar" aria-label=${name} aria-valuenow=${Math.round(value)} aria-valuemax=${target}><i style=${{ width: `${Math.min(100, share * 100)}%` }}/></div>
+  return html`<div class=${`meter${main ? ' main' : ''}`}>
+    <span>${name}</span><span class="num"><b>${fmt(Math.round(value))}</b> / ${fmt(target)}${unit ? ` ${unit}` : ''}</span>
+    <div class="track" role="progressbar" aria-label=${name} aria-valuenow=${Math.round(value)} aria-valuemin="0" aria-valuemax=${target}><i style=${{ width: `${Math.min(100, share * 100)}%` }}/></div>
   </div>`;
 }
 
 export function Toast({ toast, onDone }) {
-  useEffect(() => { const t = setTimeout(onDone, toast.undo ? 6000 : 2600); return () => clearTimeout(t); }, [toast]);
-  return html`<div class="toast" role="status"><span>${toast.text}</span>${toast.undo && html`<button onClick=${() => { toast.undo(); onDone(); }}>Undo</button>`}</div>`;
+  useEffect(() => { const t = setTimeout(onDone, toast.run ? 6000 : 2600); return () => clearTimeout(t); }, [toast]);
+  return html`<div class="toast" role="status"><span>${toast.text}</span>${toast.run && html`<button onClick=${() => { toast.run(); onDone(); }}>${toast.label}</button>`}</div>`;
 }
 
-/* ---------- sound: two short beeps when the rest is over ---------- */
+/* ---------- sound: three short beeps when the rest is over ---------- */
 
 let audio = null;
 export function readySound() {
@@ -97,6 +102,16 @@ export function beep() {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 2 ? 0.35 : 0.14));
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.4);
   });
+}
+
+// A small tap you can feel. iPhones only allow it through a switch control, other phones through vibrate.
+export function tick() {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'checkbox'; i.setAttribute('switch', ''); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none';
+    l.append(i); document.head.append(l); l.click(); l.remove();
+  } catch { /* not supported */ }
 }
 
 /* ---------- keep the screen on during a workout ---------- */

@@ -1,135 +1,173 @@
-// The drawings: loaded bar, the day's meals as plates, treadmill, charts and icons.
-import { html } from '../vendor/preact-htm.js';
-import { MEALS, MEAL_NAMES } from './plan.js';
-import { fmt, dateShort, diffDays } from './logic.js';
+// The drawings: loaded bar, plates, muscle map, exercise figures, charts and icons.
+import { html, useRef, useState } from '../vendor/preact-htm.js';
+import { LIFTS } from './plan.js';
+import { fmt, dateShort, diffDays, addDays } from './logic.js';
+import { ICONS } from './icons.js';
+import { ART } from './art.js';
+import { FRONT, BACK } from './body.js';
 
-// size: [colour, text colour, height share, thickness]
+export const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[name] }}/>`;
+
+/* ---------- bumper plates ----------
+   All 45 cm across. Real thickness is 7.5, 6, 4.1 and 2.1 cm for 20, 15, 10 and 5 kg, and w keeps those proportions. */
+
 export const PLATE = {
-  25: ['var(--red)', '#fff', 1, 34], 20: ['var(--blue)', '#fff', 1, 29], 15: ['var(--yellow)', '#000', 0.89, 25],
-  10: ['var(--green)', '#fff', 0.76, 21], 5: ['var(--bone)', '#000', 0.57, 17], 2.5: ['var(--iron)', '#fff', 0.45, 14], 1.25: ['var(--steel)', '#000', 0.36, 11],
+  20: { w: 31, light: '#4478da', mid: '#1b479f', dark: '#0d2352', ink: '#fff' },
+  15: { w: 25, light: '#ffe27a', mid: '#f1bd13', dark: '#8f6900', ink: '#141200' },
+  10: { w: 17.5, light: '#56c481', mid: '#1c8a48', dark: '#0a4422', ink: '#fff' },
+  5: { w: 10, light: '#bcc2ca', mid: '#858c96', dark: '#43484f', ink: '#fff' },
 };
-export const MEAL_PLATE = {
-  breakfast: ['var(--yellow)', '#000', 0.76], lunch: ['var(--blue)', '#fff', 0.9], snack: ['var(--green)', '#fff', 0.62], dinner: ['var(--red)', '#fff', 1],
-};
 
-const START = 104;      // where the sleeve begins
-const LENGTH = 240;     // usable sleeve
+// Shared gradients. One hidden copy sits at the top of the page and every drawing points to it.
+export const Defs = () => html`<svg class="defs" width="0" height="0" aria-hidden="true"><defs>
+  ${Object.entries(PLATE).map(([kg, p]) => html`
+    <linearGradient key=${`b${kg}`} id=${`band${kg}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color=${p.dark}/><stop offset=".07" stop-color=${p.mid}/><stop offset=".2" stop-color=${p.light}/><stop offset=".42" stop-color=${p.mid}/><stop offset=".86" stop-color=${p.dark}/><stop offset="1" stop-color=${p.dark}/></linearGradient>
+    <linearGradient key=${`f${kg}`} id=${`face${kg}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color=${p.light}/><stop offset=".38" stop-color=${p.mid}/><stop offset="1" stop-color=${p.dark}/></linearGradient>`)}
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b9199"/><stop offset=".22" stop-color="#f3f5f7"/><stop offset=".5" stop-color="#a9afb7"/><stop offset="1" stop-color="#4c5158"/></linearGradient>
+  <linearGradient id="flange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f656d"/><stop offset=".25" stop-color="#c9ced4"/><stop offset=".55" stop-color="#7d838b"/><stop offset="1" stop-color="#33373c"/></linearGradient>
+  <linearGradient id="fadeleft" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
+  <mask id="shaftfade" maskUnits="userSpaceOnUse" x="-10" y="-20" width="120" height="40"><rect x="-10" y="-20" width="120" height="40" fill="url(#fadeleft)"/></mask>
+</defs></svg>`;
 
-function Bar({ items, height, label, children }) {
-  const tallest = Math.max(0, ...items.map(i => i.h));
-  const axis = height - Math.max(tallest, 20) / 2;      // the biggest plate stands on the floor, so the bar rises as you load it
-  let x = START;
-  return html`<svg class="bar" viewBox=${`0 0 380 ${height}`} role="img" aria-label=${label}>
-    <g class="axis" style=${{ transform: `translateY(${axis}px)` }}>
-      <rect x="-10" y="-6" width="104" height="12" fill="var(--steel)"/>
-      <rect x="-10" y="-6" width="104" height="3.5" fill="#fff" opacity=".45"/>
-      <path d=${Array.from({ length: 13 }, (_, i) => `M${-6 + i * 5} 5l5-10`).join('')} stroke="#000" stroke-opacity=".28" stroke-width="1"/>
-      <rect x="102" y="-10" width="250" height="20" rx="3" fill="var(--steel)"/>
-      <rect x="102" y="-10" width="250" height="6" rx="3" fill="#fff" opacity=".45"/>
-      <rect x="346" y="-10" width="6" height="20" rx="3" fill="#000" opacity=".25"/>
-      <rect x="92" y="-17" width="11" height="34" rx="3" fill="var(--steel-dark)"/>
-      ${items.map(p => {
-        const at = x; x += p.w + 1.5;
-        return html`<g key=${p.key} class="plate" style=${{ transform: `translateX(${at}px)` }}>
-          <g class="slide">
-            <rect y=${-p.h / 2} width=${p.w} height=${p.h} rx=${Math.min(5, p.w / 3)} fill=${p.fill}/>
-            <rect x=${p.w * 0.7} y=${-p.h / 2} width=${p.w * 0.3} height=${p.h} rx=${Math.min(5, p.w / 6)} fill="#000" opacity=".16"/>
-            <rect x="1.5" y=${-p.h / 2 + 3} width="2" height=${p.h - 6} rx="1" fill="#fff" opacity=".4"/>
-            ${p.text && html`<text transform="rotate(-90)" y=${p.w / 2} text-anchor="middle" dominant-baseline="central" fill=${p.ink} font-size=${p.size}>${p.text}</text>`}
-          </g>
-        </g>`;
-      })}
-      ${children?.(axis)}
-    </g>
-  </svg>`;
-}
+const SLEEVE = 96, GAP = 1.6;
 
-// What to load on each side of the bar.
-export function LoadedBar({ list, height = 168, label }) {
+// One end of the bar with the plates for that side. list: [15, 10], heaviest on the inside.
+export function LoadedBar({ list, radius = 62, label, onTake }) {
+  const R = radius, e = R * 0.2, top = 24, H = 2 * R + top + 12, cy = top + R, end = 346;
   const seen = {};
-  const items = list.map(kg => {
-    const [fill, ink, h, w] = PLATE[kg];
-    seen[kg] = (seen[kg] ?? 0) + 1;
-    return { key: `${kg}-${seen[kg]}`, fill, ink, h: h * height, w, text: kg >= 2.5 ? String(kg) : null, size: kg >= 5 ? 15 : 10 };
-  });
-  return html`<${Bar} items=${items} height=${height} label=${label}/>`;
-}
-
-// The day's food: every meal is a plate, and the sleeve is full when the calories are used up.
-export function MealBar({ meals, target, height = 132 }) {
-  const eaten = MEALS.reduce((n, m) => n + meals[m], 0);
-  const scale = LENGTH / Math.max(target, eaten, 1);
-  const items = MEALS.filter(m => meals[m] > 0).map(m => {
-    const [fill, ink, h] = MEAL_PLATE[m], w = Math.max(7, meals[m] * scale - 1.5);
-    return { key: m, fill, ink, h: h * height, w, text: w > 17 ? MEAL_NAMES[m] : null, size: m === 'snack' || h * height < 80 ? 12 : 14 };
-  });
-  const label = `${fmt(eaten)} of ${fmt(target)} kcal eaten. ${MEALS.filter(m => meals[m]).map(m => `${MEAL_NAMES[m]} ${fmt(meals[m])}`).join(', ')}`;
-  const over = eaten > target;
-  return html`<${Bar} items=${items} height=${height} label=${label}>${() => over && html`
-    <g><line x1=${START + target * scale} x2=${START + target * scale} y1=${-height / 2} y2=${height / 2} stroke="var(--ink-on-wood)" stroke-width="2" stroke-dasharray="4 4"/></g>`}<//>`;
-}
-
-export function Treadmill({ height = 168 }) {
-  return html`<svg class="bar" viewBox=${`0 0 380 ${height}`} role="img" aria-label="Treadmill">
-    <g transform=${`translate(0 ${height - 168})`}>
-      <path d="M52 168l4-14 268-17 16 4 2 27h-14l-4-14-246 14z" fill="var(--steel-dark)"/>
-      <path d="M40 150l286-20q14-1 15 11l-1 6-292 17q-12 1-14-6-1-7 6-8z" fill="#000"/>
-      <path d="M52 151l268-18" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round" stroke-dasharray="26 12"/>
-      <path d="M322 134L288 26" stroke="var(--steel-dark)" stroke-width="13" stroke-linecap="round"/>
-      <path d="M319 132L286 28" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
-      <path d="M301 66l-62 9" stroke="#000" stroke-width="10" stroke-linecap="round"/>
-      <rect x="244" y="10" width="62" height="20" rx="6" transform="rotate(-16 275 20)" fill="#000"/>
-      <rect x="252" y="14" width="40" height="8" rx="2" transform="rotate(-16 275 20)" fill="var(--red)"/>
+  let x = SLEEVE + 10;
+  const items = list.map(kg => { seen[kg] = (seen[kg] ?? 0) + 1; const p = { kg, x, w: PLATE[kg].w, key: `${kg}-${seen[kg]}` }; x += p.w + GAP; return p; });
+  const last = items.at(-1), X = last ? last.x + last.w : 0;
+  return html`<svg class="bar" viewBox=${`0 0 361 ${H}`} role="img" aria-label=${label}>
+    <g transform=${`translate(0 ${cy})`}>
+      <ellipse class="ground" cx=${(SLEEVE + (last ? X : SLEEVE + 60)) / 2 + 4} cy=${R + 3} rx=${(last ? X - SLEEVE : 40) / 2 + 26} ry="5"/>
+      <g mask="url(#shaftfade)"><rect x="-10" y="-5" width="102" height="10" fill="url(#steel)"/><path d=${Array.from({ length: 22 }, (_, i) => `M${-8 + i * 4} 4.500l4-9M${-8 + i * 4} -4.500l4 9`).join('')} stroke="#1a1c1f" stroke-opacity=".34" stroke-width=".7"/></g>
+      <rect x=${SLEEVE} y="-8.500" width=${end - SLEEVE} height="17" fill="url(#steel)"/>
+      <ellipse cx=${end} cy="0" rx="2.600" ry="8.500" fill="#cfd4da"/><ellipse cx=${end} cy="0" rx="1.200" ry="4" fill="#60666e"/>
+      <path d="M90 -13a2.600 13 0 0 0 0 26h8a2.600 13 0 0 0 0-26z" fill="url(#flange)"/><ellipse cx="98" cy="0" rx="2.600" ry="13" fill="#9aa1a9"/>
+      ${items.map((p, i) => html`<g key=${p.key} class="plate" style=${{ transform: `translateX(${p.x}px)` }}><g class="slide">
+        <path d=${`M0 ${-R}A${e} ${R} 0 0 0 0 ${R}L${p.w} ${R}A${e} ${R} 0 0 0 ${p.w} ${-R}Z`} fill=${`url(#band${p.kg})`}/>
+        <path d=${`M1.6 ${-R + 0.8}A${e} ${R - 0.8} 0 0 0 1.6 ${R - 0.8}`} fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="1.1"/>
+        ${p.w > 14 && html`<path d=${`M${p.w * 0.5} ${-R}A${e} ${R} 0 0 0 ${p.w * 0.5} ${R}`} fill="none" stroke="#000" stroke-opacity=".13" stroke-width="1"/>`}
+        <ellipse cx=${p.w} cy="0" rx=${e} ry=${R} fill=${i === items.length - 1 ? `url(#face${p.kg})` : PLATE[p.kg].dark}/>
+      </g></g>`)}
+      ${last && html`<g class="plate" style=${{ transform: `translateX(${X}px)` }}><g class="slide" key=${last.key}>
+        <ellipse cx="0" cy="0" rx=${e - 0.7} ry=${R - 0.7} fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.1"/>
+        <ellipse cx="0" cy="0" rx=${e * 0.83} ry=${R * 0.83} fill="#000" fill-opacity=".1" stroke="#000" stroke-opacity=".32" stroke-width="1"/>
+        <ellipse cx="0" cy="0" rx=${e * 0.46} ry=${R * 0.46} fill="#fff" fill-opacity=".07" stroke="#000" stroke-opacity=".3" stroke-width="1"/>
+        <ellipse cx="0" cy="0" rx=${e * 0.24} ry=${R * 0.24} fill="#aab0b8"/><ellipse cx="0" cy="0" rx=${e * 0.17} ry=${R * 0.17} fill="#2b2e33"/>
+      </g></g>
+      <rect x=${X} y="-8.500" width=${Math.max(0, end - X)} height="17" fill="url(#steel)"/><ellipse cx=${end} cy="0" rx="2.600" ry="8.500" fill="#cfd4da"/><ellipse cx=${end} cy="0" rx="1.200" ry="4" fill="#60666e"/>`}
+      ${items.map(p => html`<text key=${`t${p.key}`} class="tag" x=${p.x + p.w / 2} y=${-R - 9} text-anchor="middle">${p.kg}</text>`)}
+      ${onTake && last && html`<rect class="hit" x=${SLEEVE - 6} y=${-R} width=${X - SLEEVE + e + 20} height=${2 * R} fill="transparent" onClick=${onTake}/>`}
     </g>
   </svg>`;
+}
+
+// A plate seen from the front, for the plate picker.
+export const PlateFace = ({ kg }) => html`<svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+  <circle cx="50" cy="50" r="48" fill=${`url(#face${kg})`}/><circle cx="50" cy="50" r="47" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.500"/>
+  <circle cx="50" cy="50" r="39" fill="#000" fill-opacity=".08" stroke="#000" stroke-opacity=".3" stroke-width="1.200"/>
+  <circle cx="50" cy="50" r="20" fill="#fff" fill-opacity=".07" stroke="#000" stroke-opacity=".28" stroke-width="1.200"/>
+  <circle cx="50" cy="50" r="9.500" fill="url(#steel)"/><circle cx="50" cy="50" r="6" fill="#23262a"/>
+  <text x="50" y="21.500" text-anchor="middle" dominant-baseline="central" fill=${PLATE[kg].ink}>${kg}</text><text x="50" y="79" text-anchor="middle" dominant-baseline="central" fill=${PLATE[kg].ink} class="kg">KG</text>
+</svg>`;
+
+// Tiny version for lists: the plates of one side as coloured slivers.
+export const MiniPlates = ({ list }) => html`<span class="mini" aria-hidden="true">${list.map((kg, i) => html`<i key=${i} style=${{ width: `${Math.max(3, PLATE[kg].w / 4)}px`, background: PLATE[kg].mid }}/>`)}</span>`;
+
+/* ---------- muscle map ---------- */
+
+// works: { chest: 1, triceps: 0.5 }, from 0 to 1.
+const Side = ({ parts, works, box }) => html`<svg viewBox=${box} aria-hidden="true">
+  ${Object.entries(parts).map(([m, d]) => html`<path key=${m} class=${m === 'hair' ? 'hair' : ''} d=${d}/>`)}
+  ${Object.entries(works).filter(([m, v]) => parts[m] && v > 0).map(([m, v]) => html`<path key=${`on${m}`} class="on" style=${{ opacity: 0.28 + 0.72 * Math.min(1, v) }} d=${parts[m]}/>`)}
+</svg>`;
+export function BodyMap({ works, label, crop, side = 'both' }) {
+  const box = crop ? '110 90 504 1010' : '24 80 676 1290';
+  return html`<div class="body-map" role="img" aria-label=${label}>${side !== 'back' && html`<${Side} parts=${FRONT} works=${works} box=${box}/>`}${side !== 'front' && html`<${Side} parts=${BACK} works=${works} box=${box}/>`}</div>`;
+}
+// Which side shows this exercise's main muscles best.
+export const bestSide = works => {
+  const sum = parts => Object.entries(works).reduce((n, [m, v]) => n + (parts[m] && v === 1 ? 1 : 0), 0);
+  return sum(BACK) > sum(FRONT) ? 'back' : 'front';
+};
+
+/* ---------- exercise figures ---------- */
+
+const nameOf = id => LIFTS[id].art ?? id, artOf = id => ART[nameOf(id)];
+const KEY_FRAME = { push: 0, dead: 0, plank: 0 };
+// Barbell drawings wear the colour of the biggest plate on your bar. disc: its weight, when the screen knows it.
+const DISC = { squat: 20, bench: 15, row: 15, curl: 10, press: 10, rdl: 20, dead: 15 };
+const Frame = ({ f, art, disc }) => html`<g><path class="skin" d=${f[0]}/>${f[2] && html`<path fill=${PLATE[disc ?? DISC[art] ?? 15].mid} d=${f[2]}/>`}<path class="line" d=${f[1]}/></g>`;
+
+export function Thumb({ id, disc }) {
+  const a = artOf(id);
+  if (!a) return html`<span class="thumb"><${BodyMap} works=${LIFTS[id].works} side=${bestSide(LIFTS[id].works)} crop/></span>`;
+  return html`<span class="thumb" aria-hidden="true"><svg viewBox=${a.vb}><${Frame} f=${a.f[KEY_FRAME[nameOf(id)] ?? 1]} art=${nameOf(id)} disc=${disc}/></svg></span>`;
+}
+// Swaps between the start and end position. With reduced motion both stand side by side.
+export function Figure({ id, disc }) {
+  const a = artOf(id);
+  if (!a) return null;
+  return html`<div class=${`figure${a.f.length > 1 ? ' moves' : ''}`} role="img" aria-label=${`${LIFTS[id].name}: start and end position`}>
+    ${a.f.map((f, i) => html`<svg key=${i} viewBox=${a.vb} class=${`f${i}`}><${Frame} f=${f} art=${nameOf(id)} disc=${disc}/></svg>`)}</div>`;
 }
 
 /* ---------- charts ---------- */
 
-// points: [{date, v}] in date order. line: a smoothed series. plan: a dashed guide, may be empty.
-export function WeightChart({ points, line, plan, from, to, goal }) {
-  const W = 360, H = 190, L = 34, R = 10, T = 14, B = 26;
-  const span = Math.max(1, diffDays(from, to));
-  const all = [...points, ...line, ...plan].map(p => p.v);
+const path = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+function ticksFor(lo, hi, most = 5) {
+  const step = [1, 2, 5, 10, 20, 50].find(s => (hi - lo) / s <= most) ?? 100, out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out;
+}
+
+// One line over time. Drag a finger across it to read any day.
+// line: [{date, v}]. dots: the raw readings. plan: a dashed guide with a name.
+export function TrendChart({ line, dots = [], plan, from, to, unit = 'kg', name, planName, height = 190, round = 1 }) {
+  const box = useRef(null), [at, setAt] = useState(null);
+  const W = 361, H = height, L = 34, R = 14, T = 12, B = 26, span = Math.max(1, diffDays(from, to));
+  const all = [...line, ...dots, ...(plan ?? [])].map(p => p.v);
   if (!all.length) return null;
-  const lo = Math.floor(Math.min(...all) - 0.6), hi = Math.ceil(Math.max(...all) + 0.4);
+  const min = Math.min(...all), max = Math.max(...all), pad = Math.max(0.5, (max - min) * 0.1), lo = min - pad, hi = max + pad;
   const x = d => L + (W - L - R) * diffDays(from, d) / span, y = v => T + (H - T - B) * (hi - v) / (hi - lo);
-  const path = s => s.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
-  const step = hi - lo > 12 ? 4 : hi - lo > 6 ? 2 : 1;
-  const ticks = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
-  const last = line.at(-1);
-  return html`<svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${last ? `Seven-day average ${fmt(last.v, 1)} kg on ${dateShort(last.date)}` : 'No weigh-ins yet'}>
-    ${ticks.map(v => html`<g key=${v}><line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} stroke="currentColor" stroke-opacity=${v === goal ? 0.9 : 0.16}/>
-      <text x=${L - 8} y=${y(v)} text-anchor="end" dominant-baseline="central">${v}</text></g>`)}
-    <path d=${path(plan)} fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round"/>
-    ${points.map(p => html`<circle key=${p.date} cx=${x(p.date)} cy=${y(p.v)} r="2.4" fill="currentColor" fill-opacity=".38"/>`)}
-    ${line.length > 1 && html`<path d=${path(line)} fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`}
-    ${last && html`<circle cx=${x(last.date)} cy=${y(last.v)} r="6" fill="var(--red)" stroke="var(--wood)" stroke-width="2.5"/>`}
-    <text x=${L} y=${H - 7}>${dateShort(from)}</text><text x=${W - R} y=${H - 7} text-anchor="end">${dateShort(to)}</text>
-  </svg>`;
+  const last = line.at(-1), sel = at == null ? null : line[at], dot = sel && dots.find(d => d.date === sel.date), guide = sel && plan?.reduce((b, p) => (Math.abs(diffDays(p.date, sel.date)) < Math.abs(diffDays(b.date, sel.date)) ? p : b));
+  const pick = e => {
+    const r = box.current.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    let best = 0; line.forEach((p, i) => { if (Math.abs(x(p.date) - px) < Math.abs(x(line[best].date) - px)) best = i; });
+    setAt(best);
+  };
+  const key = e => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); setAt(i => Math.max(0, Math.min(line.length - 1, (i ?? line.length) + d))); } };
+  return html`<div class="chart-box">
+    <p class="read" aria-live="polite">${sel ? html`<b>${fmt(sel.v, round)} ${unit}</b> ${dateShort(sel.date)}${dot && Math.abs(dot.v - sel.v) > 0.04 ? `, weighed ${fmt(dot.v, round)}` : ''}${guide ? `, plan ${fmt(guide.v, round)}` : ''}`
+      : html`<span class="key line">${name}</span>${dots.length > 0 && html`<span class="key dot">Weigh-in</span>`}${plan && html`<span class="key dash">${planName}</span>`}`}</p>
+    <svg ref=${box} class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" tabindex="0" aria-label=${last ? `${name}: ${fmt(last.v, round)} ${unit} on ${dateShort(last.date)}. Use the arrow keys to read other days.` : name}
+      onPointerDown=${pick} onPointerMove=${e => (e.pointerType === 'mouse' || e.pressure > 0) && pick(e)} onPointerLeave=${() => setAt(null)} onPointerUp=${e => e.pointerType !== 'mouse' && setTimeout(() => setAt(null), 1600)} onKeyDown=${key} onBlur=${() => setAt(null)}>
+      ${ticksFor(lo, hi).map(v => html`<g key=${v}><line class="grid" x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)}/><text x=${L - 8} y=${y(v)} text-anchor="end" dominant-baseline="central">${fmt(v)}</text></g>`)}
+      ${plan && html`<path class="guide" d=${path(plan.map(p => [x(p.date), y(p.v)]))}/>`}
+      ${dots.map(p => html`<circle key=${p.date} class="raw" cx=${x(p.date)} cy=${y(p.v)} r="2.200"/>`)}
+      ${line.length > 1 && html`<path class="data" d=${path(line.map(p => [x(p.date), y(p.v)]))}/>`}
+      ${sel && html`<line class="hair" x1=${x(sel.date)} x2=${x(sel.date)} y1=${T} y2=${H - B}/>`}
+      ${last && html`<circle class="end" cx=${x((sel ?? last).date)} cy=${y((sel ?? last).v)} r="5"/>`}
+      <text x=${L} y=${H - 7}>${dateShort(from)}</text><text x=${W - R} y=${H - 7} text-anchor="end">${dateShort(to)}</text>
+    </svg></div>`;
 }
 
 export function Spark({ values }) {
-  const W = 120, H = 40;
-  if (values.length < 2) return html`<svg class="spark" viewBox=${`0 0 ${W} ${H}`} aria-hidden="true"><line x1="4" x2=${W - 4} y1=${H / 2} y2=${H / 2} stroke="currentColor" stroke-opacity=".25" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/></svg>`;
-  const lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo) || 1;
-  const p = values.map((v, i) => [6 + (W - 12) * i / (values.length - 1), 6 + (H - 12) * (hi - v) / pad]);
-  return html`<svg class="spark" viewBox=${`0 0 ${W} ${H}`} aria-hidden="true">
-    <path d=${p.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')} fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx=${p.at(-1)[0]} cy=${p.at(-1)[1]} r="4.5" fill="var(--red)"/>
-  </svg>`;
+  const W = 84, H = 30;
+  if (values.length < 2) return html`<svg class="spark" viewBox=${`0 0 ${W} ${H}`} aria-hidden="true"><line class="grid" x1="4" x2=${W - 4} y1=${H / 2} y2=${H / 2}/></svg>`;
+  const lo = Math.min(...values), gap = Math.max(...values) - lo || 1, pts = values.map((v, i) => [5 + (W - 10) * i / (values.length - 1), 5 + (H - 10) * (1 - (v - lo) / gap)]);
+  return html`<svg class="spark" viewBox=${`0 0 ${W} ${H}`} aria-hidden="true"><path class="data" d=${path(pts)}/><circle class="end" cx=${pts.at(-1)[0]} cy=${pts.at(-1)[1]} r="4"/></svg>`;
 }
 
-/* ---------- icons ---------- */
+// How much of the day's calories is eaten.
+export function Ring({ share, children }) {
+  const r = 52, c = 2 * Math.PI * r, over = share > 1;
+  return html`<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r=${r}/><circle class=${`fill${over ? ' over' : ''}`} cx="60" cy="60" r=${r} transform="rotate(-90 60 60)" stroke-dasharray=${`${Math.max(0, Math.min(1, share)) * c} ${c}`} style=${share <= 0 ? { opacity: 0 } : null}/></svg><div>${children}</div></div>`;
+}
 
-const paths = {
-  today: html`<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 6.2v0M17.8 12v0M12 17.8v0M6.2 12v0"/>`,
-  train: html`<path d="M2.5 12h19M6 7v10M9 5v14M15 5v14M18 7v10"/>`,
-  food: html`<path d="M4 11h16a8 8 0 0 1-5 7.4V20H9v-1.600A8 8 0 0 1 4 11zM8 7.500c0-1.500 1.500-1.500 1.500-3M12.500 7.500c0-1.500 1.500-1.500 1.500-3"/>`,
-  progress: html`<path d="M3.500 6l5.500 5 3.500-2.500 8 8.500M20.500 12v5h-5"/>`,
-  plus: html`<path d="M12 5v14M5 12h14"/>`, minus: html`<path d="M5 12h14"/>`, close: html`<path d="M6 6l12 12M18 6L6 18"/>`,
-  left: html`<path d="M14.500 5.500L8 12l6.500 6.500"/>`, right: html`<path d="M9.500 5.500L16 12l-6.500 6.500"/>`, down: html`<path d="M5.500 9.500L12 16l6.500-6.500"/>`,
-  gear: html`<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.300"/><circle cx="9" cy="17" r="2.300"/>`,
-  back: html`<path d="M20 6H9.500L3.500 12l6 6H20zM11.500 9.500l5 5M16.500 9.500l-5 5"/>`, check: html`<path d="M4.500 12.500l5 5 10-11"/>`, search: html`<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>`,
-};
-export const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+// Twelve weeks of training days. Rows are Monday to Sunday.
+export function Calendar({ start, date, mark }) {
+  return html`<div class="cal" role="img" aria-label="Training days over the twelve weeks">${Array.from({ length: 84 }, (_, i) => { const d = addDays(start, i), m = mark(d); return html`<i key=${i} class=${`${m ?? ''}${d === date ? ' now' : ''}${d > date ? ' later' : ''}`}/>`; })}</div>`;
+}
